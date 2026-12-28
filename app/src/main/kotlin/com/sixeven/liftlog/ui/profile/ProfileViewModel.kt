@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sixeven.liftlog.data.model.ExperienceLevel
 import com.sixeven.liftlog.data.model.Profile
+import com.sixeven.liftlog.data.model.Sex
+import com.sixeven.liftlog.domain.body.BodyInput
 import com.sixeven.liftlog.data.model.TrainingGoal
 import com.sixeven.liftlog.data.model.WeightUnit
 import com.sixeven.liftlog.data.model.AvatarPreset
@@ -33,6 +35,10 @@ data class ProfileUiState(
     val weeklyGoal: Int = 3,
     val goal: TrainingGoal? = null,
     val experience: ExperienceLevel? = null,
+    val height: String = "",
+    val goalWeight: String = "",
+    val birthYear: String = "",
+    val sex: Sex? = null,
     val rankProgress: RankProgress? = null,
     val isLoading: Boolean = true,
     val isSaving: Boolean = false,
@@ -63,6 +69,10 @@ class ProfileViewModel @Inject constructor(
                             weeklyGoal = profile.weeklyGoal,
                             goal = profile.trainingGoal,
                             experience = profile.experience,
+                            height = BodyInput.heightText(profile.heightCm),
+                            goalWeight = BodyInput.weightText(profile.goalWeightKg, profile.unit),
+                            birthYear = profile.birthYear?.toString().orEmpty(),
+                            sex = profile.sex,
                             isLoading = false
                         )
                     }
@@ -103,7 +113,17 @@ class ProfileViewModel @Inject constructor(
 
     fun consumeSavedConfirmation() = _uiState.update { it.copy(savedConfirmation = false) }
 
-    fun selectUnit(unit: WeightUnit) = _uiState.update { it.copy(unit = unit) }
+    /** Switching units converts the goal weight being edited so it keeps its meaning. */
+    fun selectUnit(unit: WeightUnit) = _uiState.update { state ->
+        if (state.unit == unit) return@update state
+        val goalKg = BodyInput.parse("", "", state.goalWeight, "", state.unit).goalWeightKg
+        state.copy(unit = unit, goalWeight = goalKg?.let { BodyInput.weightText(it, unit) } ?: state.goalWeight)
+    }
+
+    fun updateHeight(value: String) = _uiState.update { it.copy(height = value, error = null, savedConfirmation = false) }
+    fun updateGoalWeight(value: String) = _uiState.update { it.copy(goalWeight = value, error = null, savedConfirmation = false) }
+    fun updateBirthYear(value: String) = _uiState.update { it.copy(birthYear = value, error = null, savedConfirmation = false) }
+    fun selectSex(sex: Sex) = _uiState.update { it.copy(sex = sex, savedConfirmation = false) }
 
     /** Picking a goal also moves the rest timer to that goal's typical rest; it stays editable. */
     fun selectGoal(goal: TrainingGoal) = _uiState.update {
@@ -133,6 +153,11 @@ class ProfileViewModel @Inject constructor(
             _uiState.update { it.copy(error = "Nickname must be 2 to 20 characters.") }
             return
         }
+        val body = BodyInput.parse(current.height, "", current.goalWeight, current.birthYear, current.unit)
+        if (body.error != null) {
+            _uiState.update { it.copy(error = body.error) }
+            return
+        }
 
         viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true, savedConfirmation = false, error = null) }
@@ -149,7 +174,11 @@ class ProfileViewModel @Inject constructor(
                         weeklyGoal = current.weeklyGoal,
                         createdAt = existing.createdAt,
                         trainingGoal = current.goal ?: existing.trainingGoal,
-                        experience = current.experience ?: existing.experience
+                        experience = current.experience ?: existing.experience,
+                        heightCm = body.heightCm,
+                        birthYear = body.birthYear,
+                        sex = current.sex,
+                        goalWeightKg = body.goalWeightKg
                     )
                 )
                 profileSaved = true

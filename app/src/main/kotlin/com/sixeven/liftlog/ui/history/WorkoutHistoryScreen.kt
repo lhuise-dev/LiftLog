@@ -1,5 +1,9 @@
 package com.sixeven.liftlog.ui.history
 
+import androidx.compose.material.icons.filled.Flag
+import com.sixeven.liftlog.data.model.PersonalRecord
+import com.sixeven.liftlog.domain.points.PersonalRecordType
+import com.sixeven.liftlog.ui.components.formatWeight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -159,6 +163,49 @@ private fun WorkoutHistoryCard(workout: WorkoutSession, onClick: () -> Unit) {
     }
 }
 
+/** One exercise's records from this workout, each with its number. */
+@Composable
+private fun RecordGroupCard(records: List<PersonalRecord>, unit: WeightUnit, isBaseline: Boolean) {
+    val accent = if (isBaseline) MaterialTheme.colorScheme.primary else LiftColors.Shoulders
+    LiftCard(border = accent.copy(alpha = 0.4f)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                if (isBaseline) Icons.Filled.Flag else Icons.Filled.EmojiEvents,
+                contentDescription = null,
+                tint = accent,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(records.first().exerciseName, style = MaterialTheme.typography.titleSmall)
+        }
+        Spacer(Modifier.height(8.dp))
+        records.sortedBy { it.type.ordinal }.forEach { record ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                Text(
+                    when (record.type) {
+                        PersonalRecordType.MAX_WEIGHT -> "Heaviest set"
+                        PersonalRecordType.EST_1RM -> "Estimated max"
+                        PersonalRecordType.MAX_REPS -> "Most reps"
+                        PersonalRecordType.VOLUME -> "Total volume"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    when (record.type) {
+                        PersonalRecordType.MAX_WEIGHT, PersonalRecordType.EST_1RM -> formatWeight(record.value, unit)
+                        PersonalRecordType.MAX_REPS -> "${record.value.toInt()} reps" +
+                            (record.weightKg?.takeIf { it > 0 }?.let { " × ${formatWeight(it, unit)}" } ?: "")
+                        PersonalRecordType.VOLUME -> formatWeight(record.value, unit, 0)
+                    },
+                    style = MaterialTheme.typography.titleSmall
+                )
+            }
+        }
+    }
+}
+
 @Composable
 fun WorkoutSummaryScreen(
     onDone: () -> Unit,
@@ -244,28 +291,17 @@ fun WorkoutSummaryScreen(
                     }
                 }
             }
-            if (state.workoutRecords.isNotEmpty()) {
+            val (baseline, records) = state.workoutRecords.partition { it.exerciseSlug in state.firstTimeSlugs }
+            if (records.isNotEmpty()) {
                 SectionTitle("New personal records")
-                state.workoutRecords.forEach { record ->
-                    LiftCard(border = LiftColors.Ember.copy(alpha = 0.4f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Star, contentDescription = null, tint = LiftColors.Ember)
-                            Spacer(Modifier.width(12.dp))
-                            Column {
-                                Text(record.exerciseName, style = MaterialTheme.typography.titleSmall)
-                                Text(
-                                    when (record.type) {
-                                        com.sixeven.liftlog.domain.points.PersonalRecordType.MAX_WEIGHT -> "Heaviest weight"
-                                        com.sixeven.liftlog.domain.points.PersonalRecordType.EST_1RM -> "Estimated 1RM"
-                                        com.sixeven.liftlog.domain.points.PersonalRecordType.MAX_REPS -> "Most reps"
-                                        com.sixeven.liftlog.domain.points.PersonalRecordType.VOLUME -> "Best volume"
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
+                records.groupBy { it.exerciseSlug }.values.forEach { group ->
+                    RecordGroupCard(group, state.unit, isBaseline = false)
+                }
+            }
+            if (baseline.isNotEmpty()) {
+                SectionTitle("Starting numbers", subtitle = "First time logged. Beat these next session.")
+                baseline.groupBy { it.exerciseSlug }.values.forEach { group ->
+                    RecordGroupCard(group, state.unit, isBaseline = true)
                 }
             }
             state.rankProgress?.let { rank ->

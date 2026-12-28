@@ -16,9 +16,10 @@ import androidx.room.RoomDatabase
         RoutineExerciseEntity::class,
         WorkoutEntity::class,
         WorkoutExerciseEntity::class,
-        SetEntity::class
+        SetEntity::class,
+        BodyMetricEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = true
 )
 @androidx.room.TypeConverters(CatalogConverters::class)
@@ -32,4 +33,5 @@ abstract class LiftLogDatabase : RoomDatabase() {
     abstract fun pointsLedgerDao(): PointsLedgerDao
     abstract fun personalRecordDao(): PersonalRecordDao
     abstract fun progressStateDao(): ProgressStateDao
+    abstract fun bodyMetricDao(): BodyMetricDao
 }

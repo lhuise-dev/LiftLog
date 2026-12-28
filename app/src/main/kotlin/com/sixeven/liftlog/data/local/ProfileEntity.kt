@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.sixeven.liftlog.data.model.ExperienceLevel
 import com.sixeven.liftlog.data.model.Profile
+import com.sixeven.liftlog.data.model.Sex
 import com.sixeven.liftlog.data.model.TrainingGoal
 import com.sixeven.liftlog.data.model.WeightUnit
 
@@ -17,7 +18,11 @@ data class ProfileEntity(
     val weeklyGoal: Int,
     val createdAt: Long,
     val trainingGoal: String? = null,
-    val experience: String? = null
+    val experience: String? = null,
+    val heightCm: Double? = null,
+    val birthYear: Int? = null,
+    val sex: String? = null,
+    val goalWeightKg: Double? = null
 ) {
     fun toModel() = Profile(
         nickname = nickname,
@@ -27,7 +32,11 @@ data class ProfileEntity(
         weeklyGoal = weeklyGoal,
         createdAt = createdAt,
         trainingGoal = TrainingGoal.fromName(trainingGoal),
-        experience = ExperienceLevel.fromName(experience)
+        experience = ExperienceLevel.fromName(experience),
+        heightCm = heightCm,
+        birthYear = birthYear,
+        sex = Sex.fromName(sex),
+        goalWeightKg = goalWeightKg
     )
 
     companion object {
@@ -41,7 +50,11 @@ data class ProfileEntity(
             weeklyGoal = profile.weeklyGoal,
             createdAt = profile.createdAt,
             trainingGoal = profile.trainingGoal?.name,
-            experience = profile.experience?.name
+            experience = profile.experience?.name,
+            heightCm = profile.heightCm,
+            birthYear = profile.birthYear,
+            sex = profile.sex?.name,
+            goalWeightKg = profile.goalWeightKg
         )
     }
 }

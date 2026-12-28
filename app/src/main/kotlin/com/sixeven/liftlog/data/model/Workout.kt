@@ -58,5 +58,7 @@ data class Routine(
 data class PreviousSet(
     val setNumber: Int,
     val weightKg: Double,
-    val reps: Int
+    val reps: Int,
+    val setType: SetType = SetType.WORKING,
+    val isCompleted: Boolean = true
 )

@@ -65,3 +65,19 @@
   so profiles created earlier are prompted to choose instead of being given a
   silent default. Choosing a goal sets the default rest timer, which the user
   can still edit.
+- Body tracking (Room v6, migration 5→6): optional height, birth year, sex and
+  goal weight on the profile, plus a `body_metrics` weigh-in table with one
+  entry per day. Sex is optional and used only for calorie estimates.
+- BMI uses the WHO expert consultation's action points for Asian adults
+  (overweight from 23, obese from 27.5) because most users are in the
+  Philippines. The Asia-Pacific 25 obese cut-off labelled ordinary muscular
+  lifters "Obese", so the 27.5 point was chosen. BMI always shows next to
+  waist-to-height (under 0.5 healthy), and is hidden for under-18s.
+- The weight trend is an exponentially smoothed average (10% per day), as in
+  common weight-trend apps, so single heavy days barely move it.
+- Next-set suggestions use double progression: add 2.5 kg (upper) / 5 kg
+  (lower body), or 5 / 10 lb, only once every working set reached the rep
+  target; otherwise repeat the weight. Bodyweight moves add one rep. Timed
+  and cardio work get no suggestion. Suggestions never change sets without
+  the user tapping Use.
+- Smartwatch sync was dropped at the user's request.

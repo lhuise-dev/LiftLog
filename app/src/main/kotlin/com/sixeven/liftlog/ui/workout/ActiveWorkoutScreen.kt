@@ -1,5 +1,13 @@
 package com.sixeven.liftlog.ui.workout
 
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
+import com.sixeven.liftlog.domain.strength.NextSetSuggestion
+import com.sixeven.liftlog.domain.strength.ProgressionAdvisor
+import com.sixeven.liftlog.data.model.WeightUnit
+import com.sixeven.liftlog.ui.components.Pill
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -267,7 +275,11 @@ fun ActiveWorkoutScreen(
                     onReps = viewModel::updateReps,
                     onComplete = viewModel::completeSet,
                     onCycleType = { set -> viewModel.updateSetType(set.id, set.setType.nextType()) },
-                    onAddSet = { viewModel.addSet(exercise.id) }
+                    onAddSet = { viewModel.addSet(exercise.id) },
+                    suggestion = state.suggestions[exercise.exerciseSlug],
+                    suggestionApplied = exercise.exerciseSlug in state.appliedSuggestions,
+                    onApplySuggestion = { viewModel.applySuggestion(exercise) },
+                    recordSetId = viewModel.recordSetId(exercise)
                 )
             }
 
@@ -402,7 +414,11 @@ private fun ExerciseLogCard(
     onReps: (String, String) -> Unit,
     onComplete: (String, Boolean) -> Unit,
     onCycleType: (LoggedSet) -> Unit,
-    onAddSet: () -> Unit
+    onAddSet: () -> Unit,
+    suggestion: NextSetSuggestion? = null,
+    suggestionApplied: Boolean = false,
+    onApplySuggestion: () -> Unit = {},
+    recordSetId: String? = null
 ) {
     LiftCard(modifier = modifier, contentPadding = PaddingValues(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -414,10 +430,23 @@ private fun ExerciseLogCard(
             }
             Spacer(Modifier.width(10.dp))
             Text(exercise.exerciseName, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            AnimatedVisibility(visible = recordSetId != null, enter = scaleIn() + fadeIn(), exit = fadeOut()) {
+                Pill("New PR!", color = LiftColors.Shoulders, icon = Icons.Filled.EmojiEvents)
+            }
         }
         previousLabel?.let {
             Spacer(Modifier.height(4.dp))
             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (suggestion != null) {
+            Spacer(Modifier.height(10.dp))
+            SuggestionRow(
+                suggestion = suggestion,
+                unit = state.unit,
+                applied = suggestionApplied,
+                canApply = exercise.sets.any { !it.isCompleted && it.setType == SetType.WORKING },
+                onApply = onApplySuggestion
+            )
         }
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -435,7 +464,8 @@ private fun ExerciseLogCard(
                 onReps = { onReps(set.id, it) },
                 onComplete = { onComplete(set.id, !set.isCompleted) },
                 onCycleType = { onCycleType(set) },
-                locked = resting && !set.isCompleted
+                locked = resting && !set.isCompleted,
+                isRecord = set.id == recordSetId
             )
         }
         TextButton(onClick = onAddSet, modifier = Modifier.fillMaxWidth()) {
@@ -450,6 +480,43 @@ private fun ExerciseLogCard(
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth()
         )
+    }
+}
+
+/** "Try 62.5 kg × 8", worked out from last session, with a one-tap fill. */
+@Composable
+private fun SuggestionRow(
+    suggestion: NextSetSuggestion,
+    unit: WeightUnit,
+    applied: Boolean,
+    canApply: Boolean,
+    onApply: () -> Unit
+) {
+    val accent = MaterialTheme.colorScheme.primary
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(accent.copy(alpha = 0.10f))
+            .padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(Icons.AutoMirrored.Filled.TrendingUp, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                suggestion.weight?.let { "Try ${ProgressionAdvisor.formatWeight(it, unit)} × ${suggestion.reps}" }
+                    ?: "Aim for ${suggestion.reps} reps a set",
+                style = MaterialTheme.typography.titleSmall,
+                color = accent
+            )
+            Text(suggestion.reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (applied) {
+            Icon(Icons.Filled.Check, contentDescription = "Applied", tint = accent, modifier = Modifier.padding(horizontal = 12.dp))
+        } else if (canApply) {
+            TextButton(onClick = onApply) { Text("Use") }
+        }
     }
 }
 
@@ -473,7 +540,8 @@ private fun SetRow(
     onReps: (String) -> Unit,
     onComplete: () -> Unit,
     onCycleType: () -> Unit,
-    locked: Boolean = false
+    locked: Boolean = false,
+    isRecord: Boolean = false
 ) {
     val primary = MaterialTheme.colorScheme.primary
     val rowColor by animateColorAsState(
@@ -502,7 +570,11 @@ private fun SetRow(
                 .clickable(onClick = onCycleType),
             contentAlignment = Alignment.Center
         ) {
-            Text(badge, style = MaterialTheme.typography.titleMedium, color = badgeColor)
+            if (isRecord) {
+                Icon(Icons.Filled.EmojiEvents, contentDescription = "Personal record", tint = LiftColors.Shoulders, modifier = Modifier.size(22.dp))
+            } else {
+                Text(badge, style = MaterialTheme.typography.titleMedium, color = badgeColor)
+            }
         }
         NumberBox(weight, onWeight, KeyboardType.Decimal, Modifier.weight(1f))
         Spacer(Modifier.width(8.dp))

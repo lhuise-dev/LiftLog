@@ -55,5 +55,7 @@ data class RoutineWithExercises(
 data class PreviousSetProjection(
     val setNumber: Int,
     val weightKg: Double,
-    val reps: Int
+    val reps: Int,
+    val setType: String,
+    val isCompleted: Boolean
 )

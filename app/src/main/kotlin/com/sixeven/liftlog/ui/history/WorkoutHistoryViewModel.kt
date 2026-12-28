@@ -50,6 +50,8 @@ data class PastWorkoutUiState(
     val setDrafts: Map<String, SetEditDraft> = emptyMap(),
     val workoutAwards: List<PointsLedgerEntry> = emptyList(),
     val workoutRecords: List<PersonalRecord> = emptyList(),
+    /** Exercises done for the first time in this workout: their records are a baseline, not a PR. */
+    val firstTimeSlugs: Set<String> = emptySet(),
     val rankProgress: RankProgress? = null,
     val savingSetId: String? = null,
     val isLoading: Boolean = true,
@@ -72,11 +74,17 @@ class PastWorkoutViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            combine(repository.observeWorkout(workoutId), profileRepository.profile) {
-                    session, profile -> session to profile
-            }.collect { (session, profile) ->
+            combine(repository.observeWorkout(workoutId), profileRepository.profile, repository.history) {
+                    session, profile, history -> Triple(session, profile, history)
+            }.collect { (session, profile, history) ->
+                val endedAt = session?.workout?.endedAt ?: Long.MAX_VALUE
+                val earlier = history.asSequence()
+                    .filter { it.workout.id != workoutId && (it.workout.endedAt ?: Long.MAX_VALUE) < endedAt }
+                    .flatMap { it.exercises.asSequence().map { e -> e.exerciseSlug } }
+                    .toSet()
                 _uiState.update {
                     it.copy(
+                        firstTimeSlugs = session?.exercises.orEmpty().map { e -> e.exerciseSlug }.filter { slug -> slug !in earlier }.toSet(),
                         session = session,
                         notes = if (it.isLoading) session?.workout?.notes.orEmpty() else it.notes,
                         unit = profile?.unit ?: WeightUnit.KG,

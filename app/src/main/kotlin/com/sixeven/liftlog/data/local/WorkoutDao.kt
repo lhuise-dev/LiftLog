@@ -84,7 +84,7 @@ interface WorkoutDao {
 
     @Query(
         """
-        SELECT s.setNumber, s.weightKg, s.reps
+        SELECT s.setNumber, s.weightKg, s.reps, s.setType, s.isCompleted
         FROM logged_sets s
         JOIN workout_exercises we ON we.id = s.workoutExerciseId
         WHERE we.exerciseSlug = :exerciseSlug

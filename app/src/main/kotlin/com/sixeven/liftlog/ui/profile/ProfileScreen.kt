@@ -58,6 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sixeven.liftlog.data.model.WeightUnit
 import com.sixeven.liftlog.ui.components.AvatarImage
 import com.sixeven.liftlog.ui.components.AvatarPicker
+import com.sixeven.liftlog.ui.components.BodyFields
 import com.sixeven.liftlog.ui.components.LiftCard
 import com.sixeven.liftlog.ui.components.LiftTopBar
 import com.sixeven.liftlog.ui.components.LoadingState
@@ -204,6 +205,21 @@ fun ProfileScreen(
                 Spacer(Modifier.height(8.dp))
                 Text(it.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+        }
+
+        SectionTitle("Body", subtitle = "For BMI, your goal weight and food targets")
+        LiftCard {
+            BodyFields(
+                unit = state.unit,
+                height = state.height,
+                onHeight = viewModel::updateHeight,
+                goalWeight = state.goalWeight,
+                onGoalWeight = viewModel::updateGoalWeight,
+                birthYear = state.birthYear,
+                onBirthYear = viewModel::updateBirthYear,
+                sex = state.sex,
+                onSex = viewModel::selectSex
+            )
         }
 
         SectionTitle("Identity")

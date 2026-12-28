@@ -7,6 +7,9 @@ import com.sixeven.liftlog.data.model.Profile
 import com.sixeven.liftlog.data.model.AvatarPreset
 import com.sixeven.liftlog.data.model.AvatarPresetDefaults
 import com.sixeven.liftlog.data.model.ExperienceLevel
+import com.sixeven.liftlog.data.model.Sex
+import com.sixeven.liftlog.data.repository.BodyRepository
+import com.sixeven.liftlog.domain.body.BodyInput
 import com.sixeven.liftlog.data.model.TrainingGoal
 import com.sixeven.liftlog.data.model.WeightUnit
 import com.sixeven.liftlog.data.repository.AvatarRepository
@@ -28,6 +31,11 @@ data class OnboardingUiState(
     val unit: WeightUnit = WeightUnit.KG,
     val goal: TrainingGoal = TrainingGoal.DEFAULT,
     val experience: ExperienceLevel = ExperienceLevel.DEFAULT,
+    val height: String = "",
+    val weight: String = "",
+    val goalWeight: String = "",
+    val birthYear: String = "",
+    val sex: Sex? = null,
     val error: String? = null,
     val isSaving: Boolean = false,
     val isComplete: Boolean = false
@@ -36,6 +44,7 @@ data class OnboardingUiState(
 @HiltViewModel
 class OnboardingViewModel @Inject constructor(
     private val repository: ProfileRepository,
+    private val bodyRepository: BodyRepository,
     avatarRepository: AvatarRepository
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(OnboardingUiState())
@@ -79,13 +88,29 @@ class OnboardingViewModel @Inject constructor(
         _uiState.update { it.copy(unit = unit) }
     }
 
-    fun saveProfile() {
+    fun updateHeight(value: String) = _uiState.update { it.copy(height = value, error = null) }
+    fun updateWeight(value: String) = _uiState.update { it.copy(weight = value, error = null) }
+    fun updateGoalWeight(value: String) = _uiState.update { it.copy(goalWeight = value, error = null) }
+    fun updateBirthYear(value: String) = _uiState.update { it.copy(birthYear = value, error = null) }
+    fun selectSex(sex: Sex) = _uiState.update { it.copy(sex = sex) }
+
+    /** Saves the profile; with [includeBody] false the optional body step is skipped. */
+    fun saveProfile(includeBody: Boolean = true) {
         val current = _uiState.value
         val nickname = NicknameValidator.normalize(current.nickname)
         if (nickname == null) {
             _uiState.update {
                 it.copy(error = "Nickname must be 2 to 20 characters.")
             }
+            return
+        }
+        val body = if (includeBody) {
+            BodyInput.parse(current.height, current.weight, current.goalWeight, current.birthYear, current.unit)
+        } else {
+            com.sixeven.liftlog.domain.body.BodyInputResult()
+        }
+        if (body.error != null) {
+            _uiState.update { it.copy(error = body.error) }
             return
         }
 
@@ -100,9 +125,14 @@ class OnboardingViewModel @Inject constructor(
                         // Rest timer starts at the typical rest for the chosen goal.
                         defaultRestSeconds = current.goal.defaultRestSeconds,
                         trainingGoal = current.goal,
-                        experience = current.experience
+                        experience = current.experience,
+                        heightCm = body.heightCm,
+                        birthYear = body.birthYear,
+                        sex = if (includeBody) current.sex else null,
+                        goalWeightKg = body.goalWeightKg
                     )
                 )
+                body.weightKg?.let { bodyRepository.logWeight(it, null) }
                 _uiState.update { it.copy(isSaving = false, isComplete = true) }
             } catch (exception: CancellationException) {
                 throw exception

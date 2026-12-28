@@ -35,6 +35,30 @@ Run the automated checks before manual testing:
   the goal's plan preselected and marked with a dot, and list badges matching
   the goal. New removes one set (never below 3); Experienced adds one (max 5).
 
+## Body and strength tracking
+
+- Upgrade from the previous build: verify the profile, workouts and points
+  are kept (database v5 → v6).
+- Onboarding step 6 "About you" is optional: Skip for now saves without body
+  data; filling it saves height, birth year, sex, goal weight and logs the
+  current weight as the first weigh-in.
+- Profile → Body: edit height (shows ft/in), birth year, goal weight and sex;
+  invalid values show an error instead of saving. Switching kg/lb converts
+  the goal weight being edited.
+- Progress → Body: log a weight with and without waist; logging again the
+  same day replaces that day's entry; delete a weigh-in.
+- BMI uses Asian adult ranges (healthy 18.5–22.9, overweight 23–27.4, obese
+  27.5+). Without height it asks for it; under 18 it explains growth charts.
+  Waist ÷ height under 0.5 shows Healthy.
+- Progress → Strength: each weighted exercise shows estimated max, a trend,
+  change this month and best sets (one chip per weight).
+- Workout: an exercise done before shows "Try X × reps" (adds 2.5 kg upper /
+  5 kg lower body, or 5 / 10 lb, once every set hit the target; otherwise
+  repeat the weight). Use fills the open sets. Beating an earlier heaviest
+  weight or estimated max shows "New PR!" and a trophy on that set.
+- Summary: records group per exercise with values; a first-time exercise
+  shows "Starting numbers" instead of personal records.
+
 ## Train flow: body part → preview → workout
 
 - On Train, verify the eight focus cards (Chest, Back, Shoulders, Arms, Legs,

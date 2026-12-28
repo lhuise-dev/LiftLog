@@ -64,10 +64,11 @@ import com.sixeven.liftlog.ui.components.icon
 import com.sixeven.liftlog.domain.profile.NicknameValidator
 import com.sixeven.liftlog.ui.components.AvatarImage
 import com.sixeven.liftlog.ui.components.AvatarPicker
+import com.sixeven.liftlog.ui.components.BodyFields
 import com.sixeven.liftlog.ui.components.PrimaryButton
 import com.sixeven.liftlog.ui.theme.LiftColors
 
-private const val STEPS = 5
+private const val STEPS = 6
 
 @Composable
 fun OnboardingScreen(
@@ -244,7 +245,7 @@ fun OnboardingScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        else -> {
+                        4 -> {
                             StepHeading("Step 5 of $STEPS", "How do you measure weight?")
                             WeightUnit.entries.forEach { unit ->
                                 OptionCard(
@@ -260,6 +261,27 @@ fun OnboardingScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+                        else -> {
+                            StepHeading("Step 6 of $STEPS", "About you")
+                            Text(
+                                "Optional. It powers your BMI, goal weight and food targets.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            BodyFields(
+                                unit = state.unit,
+                                height = state.height,
+                                onHeight = viewModel::updateHeight,
+                                weight = state.weight,
+                                onWeight = viewModel::updateWeight,
+                                goalWeight = state.goalWeight,
+                                onGoalWeight = viewModel::updateGoalWeight,
+                                birthYear = state.birthYear,
+                                onBirthYear = viewModel::updateBirthYear,
+                                sex = state.sex,
+                                onSex = viewModel::selectSex
+                            )
+                        }
                     }
                     state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
@@ -272,7 +294,16 @@ fun OnboardingScreen(
                 icon = Icons.AutoMirrored.Filled.ArrowForward,
                 modifier = Modifier.fillMaxWidth()
             )
-            Spacer(Modifier.height(20.dp))
+            if (step == STEPS - 1) {
+                TextButton(
+                    onClick = { viewModel.saveProfile(includeBody = false) },
+                    enabled = !state.isSaving,
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                ) { Text("Skip for now") }
+                Spacer(Modifier.height(8.dp))
+            } else {
+                Spacer(Modifier.height(20.dp))
+            }
         }
     }
 }

@@ -10,7 +10,16 @@ import com.sixeven.liftlog.data.model.SetType
 import com.sixeven.liftlog.data.model.WeightUnit
 import com.sixeven.liftlog.data.model.WorkoutSession
 import com.sixeven.liftlog.data.notification.RestTimerNotifier
+import com.sixeven.liftlog.data.model.LoggedSet
+import com.sixeven.liftlog.data.model.WorkoutExerciseSession
+import com.sixeven.liftlog.data.repository.ExerciseRepository
 import com.sixeven.liftlog.data.repository.ProfileRepository
+import com.sixeven.liftlog.domain.catalog.BodyPart
+import com.sixeven.liftlog.domain.points.PersonalRecordType
+import com.sixeven.liftlog.domain.strength.NextSetSuggestion
+import com.sixeven.liftlog.domain.strength.ProgressionAdvisor
+import com.sixeven.liftlog.domain.strength.StrengthMath
+import kotlinx.coroutines.flow.firstOrNull
 import com.sixeven.liftlog.data.repository.ProgressRepository
 import com.sixeven.liftlog.data.repository.WorkoutRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -34,6 +43,12 @@ data class ActiveWorkoutUiState(
     val weightDrafts: Map<String, String> = emptyMap(),
     val repsDrafts: Map<String, String> = emptyMap(),
     val previousSets: Map<String, List<PreviousSet>> = emptyMap(),
+    /** What to try next for each exercise slug, from its last session. */
+    val suggestions: Map<String, NextSetSuggestion> = emptyMap(),
+    /** Slugs whose suggestion the user applied this session. */
+    val appliedSuggestions: Set<String> = emptySet(),
+    /** Records from earlier workouts, by exercise slug. */
+    val bests: Map<String, ExerciseBest> = emptyMap(),
     val restTimerRemaining: Int? = null,
     val isLoading: Boolean = true,
     val isFinishing: Boolean = false,
@@ -45,13 +60,17 @@ data class ActiveWorkoutUiState(
     val notice: String? = null
 )
 
+/** An exercise's best results before this workout, in kg. */
+data class ExerciseBest(val maxWeightKg: Double?, val estimatedMaxKg: Double?)
+
 @HiltViewModel
 class ActiveWorkoutViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val workoutRepository: WorkoutRepository,
-    profileRepository: ProfileRepository,
+    private val profileRepository: ProfileRepository,
     private val restTimerNotifier: RestTimerNotifier,
-    private val progressRepository: ProgressRepository
+    private val progressRepository: ProgressRepository,
+    private val exerciseRepository: ExerciseRepository
 ) : ViewModel() {
     private val workoutId: String = checkNotNull(savedStateHandle["workoutId"])
     private val _uiState = MutableStateFlow(ActiveWorkoutUiState())
@@ -65,6 +84,17 @@ class ActiveWorkoutViewModel @Inject constructor(
         viewModelScope.launch {
             profileRepository.profile.collect { profile ->
                 if (profile != null) applyProfile(profile)
+            }
+        }
+        viewModelScope.launch {
+            progressRepository.personalRecords.collect { records ->
+                val bests = records.groupBy { it.exerciseSlug }.mapValues { (_, list) ->
+                    ExerciseBest(
+                        maxWeightKg = list.firstOrNull { it.type == PersonalRecordType.MAX_WEIGHT }?.value,
+                        estimatedMaxKg = list.firstOrNull { it.type == PersonalRecordType.EST_1RM }?.value
+                    )
+                }
+                _uiState.update { it.copy(bests = bests) }
             }
         }
         viewModelScope.launch {
@@ -91,12 +121,54 @@ class ActiveWorkoutViewModel @Inject constructor(
                 }
                 session.exercises.filter { previousLoaded.add(it.exerciseSlug) }.forEach { exercise ->
                     val previous = workoutRepository.previousSets(exercise.exerciseSlug, workoutId)
+                    val suggestion = suggestionFor(exercise, previous)
                     _uiState.update {
-                        it.copy(previousSets = it.previousSets + (exercise.exerciseSlug to previous))
+                        it.copy(
+                            previousSets = it.previousSets + (exercise.exerciseSlug to previous),
+                            suggestions = if (suggestion == null) it.suggestions
+                            else it.suggestions + (exercise.exerciseSlug to suggestion)
+                        )
                     }
                 }
             }
         }
+    }
+
+    /**
+     * The set that beat an earlier record for heaviest weight or estimated max,
+     * if any. First-ever sessions of an exercise never count as records.
+     */
+    fun recordSetId(exercise: WorkoutExerciseSession): String? {
+        val best = _uiState.value.bests[exercise.exerciseSlug] ?: return null
+        val top = exercise.sets
+            .filter { it.isCompleted && it.setType == SetType.WORKING && it.weightKg > 0 && it.reps > 0 }
+            .maxWithOrNull(compareBy<LoggedSet>({ StrengthMath.estimatedOneRepMax(it.weightKg, it.reps) ?: 0.0 }, { it.weightKg }))
+            ?: return null
+        val estimate = StrengthMath.estimatedOneRepMax(top.weightKg, top.reps)
+        val heavier = best.maxWeightKg != null && top.weightKg > best.maxWeightKg + EPSILON
+        val stronger = estimate != null && best.estimatedMaxKg != null && estimate > best.estimatedMaxKg + EPSILON
+        return if (heavier || stronger) top.id else null
+    }
+
+    /** Fills the exercise's open sets with the suggested weight and reps. */
+    fun applySuggestion(exercise: WorkoutExerciseSession) {
+        val suggestion = _uiState.value.suggestions[exercise.exerciseSlug] ?: return
+        val unit = _uiState.value.unit
+        exercise.sets.filter { !it.isCompleted && it.setType == SetType.WORKING }.forEach { set ->
+            suggestion.weight?.let { updateWeight(set.id, ProgressionAdvisor.formatWeight(it, unit).substringBefore(' ')) }
+            updateReps(set.id, suggestion.reps.toString())
+        }
+        _uiState.update { it.copy(appliedSuggestions = it.appliedSuggestions + exercise.exerciseSlug) }
+    }
+
+    private suspend fun suggestionFor(exercise: WorkoutExerciseSession, previous: List<PreviousSet>): NextSetSuggestion? {
+        if (previous.isEmpty()) return null
+        val catalog = exerciseRepository.exercise(exercise.exerciseSlug).firstOrNull()
+        val planned = exercise.sets.filter { it.setType == SetType.WORKING }.maxOfOrNull { it.reps }
+        val target = planned?.takeIf { it > 0 } ?: previous.maxOf { it.reps }
+        val lowerBody = catalog != null && (catalog in BodyPart.LEGS || catalog in BodyPart.GLUTES)
+        val unit = profileRepository.profile.firstOrNull()?.unit ?: _uiState.value.unit
+        return ProgressionAdvisor.suggest(previous, target, catalog?.category, lowerBody, unit)
     }
 
     fun updateNotes(value: String) {
@@ -356,5 +428,6 @@ class ActiveWorkoutViewModel @Inject constructor(
 
     private companion object {
         const val KG_TO_LB = 2.2046226218
+        const val EPSILON = 0.001
     }
 }

@@ -218,7 +218,15 @@ fun LiftLogApp(modifier: Modifier = Modifier) {
                 composable("history") {
                     WorkoutHistoryScreen(onOpenWorkout = { navController.navigate("pastWorkout/$it") })
                 }
-                composable("progress") { ProgressScreen() }
+                composable("progress") {
+                    ProgressScreen(onEditBody = {
+                        navController.navigate("profile") {
+                            popUpTo("workout") { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    })
+                }
                 composable("routineEditor/{routineId}") {
                     RoutineEditorScreen(
                         navController = navController,

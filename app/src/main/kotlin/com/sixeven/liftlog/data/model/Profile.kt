@@ -35,6 +35,17 @@ enum class ExperienceLevel(val title: String, val short: String, val description
     }
 }
 
+/** Used only to estimate calorie needs; never shown to others. */
+enum class Sex(val title: String) {
+    FEMALE("Female"),
+    MALE("Male"),
+    UNSPECIFIED("Prefer not to say");
+
+    companion object {
+        fun fromName(name: String?): Sex? = entries.firstOrNull { it.name == name }
+    }
+}
+
 data class Profile(
     val nickname: String,
     val avatarId: String,
@@ -44,5 +55,17 @@ data class Profile(
     val createdAt: Long = System.currentTimeMillis(),
     /** Null for profiles created before goals existed: the user hasn't chosen yet. */
     val trainingGoal: TrainingGoal? = null,
-    val experience: ExperienceLevel? = null
+    val experience: ExperienceLevel? = null,
+    /** Body details; all optional and kept on this device. */
+    val heightCm: Double? = null,
+    val birthYear: Int? = null,
+    val sex: Sex? = null,
+    val goalWeightKg: Double? = null
+)
+
+data class BodyMeasurement(
+    val id: String,
+    val recordedAt: Long,
+    val weightKg: Double,
+    val waistCm: Double?
 )

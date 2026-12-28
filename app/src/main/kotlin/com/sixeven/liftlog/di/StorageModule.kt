@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.sixeven.liftlog.data.local.AvatarPresetDao
+import com.sixeven.liftlog.data.local.BodyMetricDao
 import com.sixeven.liftlog.data.local.ExerciseDao
 import com.sixeven.liftlog.data.local.LiftLogDatabase
 import com.sixeven.liftlog.data.local.ProfileDao
@@ -194,6 +195,27 @@ object StorageModule {
         }
     }
 
+    /** Adds body details to the profile and the weight log. */
+    private val MIGRATION_5_6 = object : Migration(5, 6) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE profile ADD COLUMN heightCm REAL")
+            db.execSQL("ALTER TABLE profile ADD COLUMN birthYear INTEGER")
+            db.execSQL("ALTER TABLE profile ADD COLUMN sex TEXT")
+            db.execSQL("ALTER TABLE profile ADD COLUMN goalWeightKg REAL")
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS body_metrics (
+                    id TEXT NOT NULL PRIMARY KEY,
+                    recordedAt INTEGER NOT NULL,
+                    weightKg REAL NOT NULL,
+                    waistCm REAL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_body_metrics_recordedAt ON body_metrics(recordedAt)")
+        }
+    }
+
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): LiftLogDatabase =
@@ -202,6 +224,7 @@ object StorageModule {
             .addMigrations(MIGRATION_2_3)
             .addMigrations(MIGRATION_3_4)
             .addMigrations(MIGRATION_4_5)
+            .addMigrations(MIGRATION_5_6)
             .build()
 
     @Provides
@@ -230,6 +253,9 @@ object StorageModule {
     @Provides
     fun providePersonalRecordDao(database: LiftLogDatabase): PersonalRecordDao =
         database.personalRecordDao()
+
+    @Provides
+    fun provideBodyMetricDao(database: LiftLogDatabase): BodyMetricDao = database.bodyMetricDao()
 
     @Provides
     fun provideProgressStateDao(database: LiftLogDatabase): ProgressStateDao =

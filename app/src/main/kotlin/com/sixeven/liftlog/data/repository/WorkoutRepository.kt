@@ -191,7 +191,13 @@ class WorkoutRepository @Inject constructor(
 
     suspend fun previousSets(exerciseSlug: String, currentWorkoutId: String): List<PreviousSet> =
         workoutDao.getPreviousSetNumbers(exerciseSlug, currentWorkoutId).map {
-            PreviousSet(it.setNumber, it.weightKg, it.reps)
+            PreviousSet(
+                setNumber = it.setNumber,
+                weightKg = it.weightKg,
+                reps = it.reps,
+                setType = runCatching { SetType.valueOf(it.setType) }.getOrDefault(SetType.WORKING),
+                isCompleted = it.isCompleted
+            )
         }
 
     suspend fun finishWorkout(id: String, notes: String) {
