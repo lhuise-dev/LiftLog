@@ -62,6 +62,7 @@ fun OnboardingScreen(
         Text("Choose an avatar", style = MaterialTheme.typography.titleMedium)
         AvatarPicker(
             selectedAvatarId = state.avatarId,
+            avatars = state.avatarPresets,
             imageLoader = imageLoader,
             onSelect = viewModel::selectAvatar
         )

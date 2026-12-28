@@ -20,12 +20,12 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import coil3.compose.AsyncImage
-import com.sixeven.liftlog.ui.onboarding.AvatarPreset
-import com.sixeven.liftlog.ui.onboarding.AvatarPresets
+import com.sixeven.liftlog.data.model.AvatarPreset
 
 @Composable
 fun AvatarPicker(
     selectedAvatarId: String,
+    avatars: List<AvatarPreset>,
     imageLoader: ImageLoader,
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier
@@ -34,7 +34,7 @@ fun AvatarPicker(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        AvatarPresets.all.chunked(3).forEach { row ->
+        avatars.chunked(3).forEach { row ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -82,7 +82,7 @@ private fun AvatarOption(
             verticalArrangement = Arrangement.Center
         ) {
             AsyncImage(
-                model = "file:///android_asset/avatars/${avatar.id}.svg",
+                model = avatar.imageSource,
                 imageLoader = imageLoader,
                 contentDescription = "${avatar.name} avatar",
                 contentScale = ContentScale.Crop,

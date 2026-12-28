@@ -94,6 +94,7 @@ fun ProfileScreen(
         Text("Avatar", style = MaterialTheme.typography.titleMedium)
         AvatarPicker(
             selectedAvatarId = state.avatarId,
+            avatars = state.avatarPresets,
             imageLoader = imageLoader,
             onSelect = viewModel::selectAvatar
         )

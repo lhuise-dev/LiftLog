@@ -5,9 +5,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sixeven.liftlog.data.model.Profile
 import com.sixeven.liftlog.data.model.WeightUnit
+import com.sixeven.liftlog.data.model.AvatarPreset
+import com.sixeven.liftlog.data.model.AvatarPresetDefaults
+import com.sixeven.liftlog.data.repository.AvatarRepository
 import com.sixeven.liftlog.data.repository.ProfileRepository
 import com.sixeven.liftlog.domain.profile.NicknameValidator
-import com.sixeven.liftlog.ui.onboarding.AvatarPresets
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,12 +17,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 data class ProfileUiState(
     val nickname: String = "",
-    val avatarId: String = AvatarPresets.first().id,
+    val avatarId: String = AvatarPresetDefaults.all.first().id,
+    val avatarPresets: List<AvatarPreset> = AvatarPresetDefaults.all,
     val unit: WeightUnit = WeightUnit.KG,
     val defaultRestSeconds: Int = 90,
     val weeklyGoal: Int = 3,
@@ -32,7 +35,8 @@ data class ProfileUiState(
 
 @HiltViewModel
 class ProfileViewModel @Inject constructor(
-    private val repository: ProfileRepository
+    private val repository: ProfileRepository,
+    avatarRepository: AvatarRepository
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ProfileUiState())
     val uiState: StateFlow<ProfileUiState> = _uiState.asStateFlow()
@@ -56,6 +60,20 @@ class ProfileViewModel @Inject constructor(
                 }
             }
         }
+        viewModelScope.launch {
+            avatarRepository.presets.collect { presets ->
+                if (presets.isNotEmpty()) {
+                    _uiState.update {
+                        it.copy(
+                            avatarPresets = presets,
+                            avatarId = presets.firstOrNull { preset ->
+                                preset.id == it.avatarId
+                            }?.id ?: presets.first().id
+                        )
+                        }
+                }
+            }
+        }
     }
 
     fun updateNickname(value: String) = _uiState.update {
@@ -63,7 +81,7 @@ class ProfileViewModel @Inject constructor(
     }
 
     fun selectAvatar(avatarId: String) {
-        if (AvatarPresets.all.none { it.id == avatarId }) return
+        if (_uiState.value.avatarPresets.none { it.id == avatarId }) return
         _uiState.update { it.copy(avatarId = avatarId) }
     }
 
