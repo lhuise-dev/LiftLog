@@ -240,7 +240,7 @@ fun WorkoutSummaryScreen(
                 Modifier
                     .fillMaxWidth()
                     .clip(MaterialTheme.shapes.extraLarge)
-                    .background(Brush.linearGradient(listOf(Color(0xFF2B3510), MaterialTheme.colorScheme.surface)))
+                    .background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.surface)))
                     .padding(24.dp)
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {

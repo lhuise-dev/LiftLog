@@ -79,6 +79,7 @@ import com.sixeven.liftlog.ui.components.LoadingState
 import com.sixeven.liftlog.ui.components.Pill
 import com.sixeven.liftlog.ui.components.PrimaryButton
 import com.sixeven.liftlog.ui.components.SectionTitle
+import com.sixeven.liftlog.ui.components.SegmentedTabs
 import com.sixeven.liftlog.ui.components.Stepper
 import com.sixeven.liftlog.ui.components.rankColor
 import kotlinx.coroutines.delay
@@ -164,7 +165,7 @@ fun ProfileScreen(
                             progress = { progress.fractionToNextTier },
                             modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
                             color = rankColor(next.colorHex),
-                            trackColor = Color.White.copy(alpha = 0.08f),
+                            trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
                             drawStopIndicator = {}
                         )
                         Spacer(Modifier.height(6.dp))
@@ -330,6 +331,13 @@ fun ProfileScreen(
             onClick = viewModel::save,
             loading = state.isSaving,
             modifier = Modifier.fillMaxWidth()
+        )
+
+        SectionTitle("Appearance", subtitle = "Day or night look. Changes right away")
+        SegmentedTabs(
+            options = com.sixeven.liftlog.ui.theme.ThemeMode.entries.map { it.title },
+            selected = state.themeMode.ordinal,
+            onSelect = { viewModel.selectTheme(com.sixeven.liftlog.ui.theme.ThemeMode.entries[it]) }
         )
 
         val coachMarks = LocalCoachMarks.current

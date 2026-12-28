@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -49,6 +50,13 @@ class UserSettings @Inject constructor(@ApplicationContext context: Context) {
         dataStore.edit { preferences -> preferences[IMPERIAL_LENGTHS] = imperial }
     }
 
+    /** "SYSTEM", "LIGHT" or "DARK"; null until the user picks (dark by default). */
+    val themeMode: Flow<String?> = dataStore.data.map { preferences -> preferences[THEME_MODE] }
+
+    suspend fun setThemeMode(mode: String) {
+        dataStore.edit { preferences -> preferences[THEME_MODE] = mode }
+    }
+
     suspend fun clear() {
         dataStore.edit { preferences -> preferences.clear() }
     }
@@ -57,5 +65,6 @@ class UserSettings @Inject constructor(@ApplicationContext context: Context) {
         val ONBOARDING_COMPLETE = booleanPreferencesKey("onboarding_complete")
         val SEEN_TOURS = stringSetPreferencesKey("seen_tours")
         val IMPERIAL_LENGTHS = booleanPreferencesKey("imperial_lengths")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
     }
 }

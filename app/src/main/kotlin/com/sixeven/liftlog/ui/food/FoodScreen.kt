@@ -3,11 +3,8 @@ package com.sixeven.liftlog.ui.food
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -317,36 +314,60 @@ private fun TipCard(tip: CoachTip, onAdd: (com.sixeven.liftlog.domain.food.FoodI
         Spacer(Modifier.height(4.dp))
         Text(tip.message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (tip.suggestions.isNotEmpty()) {
-            Spacer(Modifier.height(10.dp))
-            Row(
-                Modifier.height(IntrinsicSize.Min).horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                tip.suggestions.forEach { food ->
-                    Column(
-                        Modifier
-                            .width(150.dp)
-                            .fillMaxHeight()
-                            .clip(MaterialTheme.shapes.medium)
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .clickable { onAdd(food) }
-                            .padding(10.dp)
-                    ) {
-                        Text(food.name, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(food.servingLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Spacer(Modifier.weight(1f))
-                        Spacer(Modifier.height(6.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                "${kcalText(food.kcal)} kcal · ${gramsText(food.proteinG)} P",
-                                style = MaterialTheme.typography.labelSmall,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Icon(Icons.Filled.Add, contentDescription = "Add ${food.name}", tint = accent, modifier = Modifier.size(18.dp))
-                        }
-                    }
-                }
+            Spacer(Modifier.height(12.dp))
+            Text(
+                "TRY ONE OF THESE",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(6.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                tip.suggestions.take(3).forEach { food -> SuggestionRow(food, accent, onAdd = { onAdd(food) }) }
             }
+        }
+    }
+}
+
+/** One suggested food: what it is, what it gives you, and a clear Add button. */
+@Composable
+private fun SuggestionRow(food: com.sixeven.liftlog.domain.food.FoodItem, accent: Color, onAdd: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(onClick = onAdd)
+            .padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(food.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                food.servingLabel,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("${kcalText(food.kcal)} kcal", style = MaterialTheme.typography.labelMedium)
+                Text("  ·  ", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("${gramsText(food.proteinG)} protein", style = MaterialTheme.typography.labelMedium, color = ProteinColor)
+            }
+        }
+        Spacer(Modifier.width(8.dp))
+        Row(
+            Modifier
+                .clip(CircleShape)
+                .background(accent.copy(alpha = 0.16f))
+                .clickable(onClick = onAdd)
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Filled.Add, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(4.dp))
+            Text("Add", style = MaterialTheme.typography.labelLarge, color = accent)
         }
     }
 }

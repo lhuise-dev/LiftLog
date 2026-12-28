@@ -96,6 +96,16 @@ Run the automated checks before manual testing:
   button. "Undo check-in changes" in Targets resets it.
 - Day arrows browse past days; Next is disabled on today.
 
+## Light and dark mode
+
+- Profile → Appearance: System, Light or Dark (dark by default). It changes
+  right away, is remembered after restarting, and resets with Reset all data.
+- In Light, exercise artwork shows as dark lines, status bar icons turn
+  dark, and accent text (lime, orange, teal) uses deeper shades so it stays
+  readable on white.
+- Food tips list up to 3 suggested foods as full-width rows with an Add
+  button.
+
 ## Train flow: body part → preview → workout
 
 - On Train, verify the eight focus cards (Chest, Back, Shoulders, Arms, Legs,

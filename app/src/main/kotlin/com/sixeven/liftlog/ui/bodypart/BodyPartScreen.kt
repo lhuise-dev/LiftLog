@@ -1,5 +1,6 @@
 package com.sixeven.liftlog.ui.bodypart
 
+import com.sixeven.liftlog.ui.theme.LiftColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -78,14 +79,14 @@ fun BodyPartScreen(
                 Column {
                     IconButton(
                         onClick = onBack,
-                        colors = IconButtonDefaults.iconButtonColors(containerColor = Color.Black.copy(alpha = 0.3f))
+                        colors = IconButtonDefaults.iconButtonColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f))
                     ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
                     Spacer(Modifier.height(16.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(accent),
                             contentAlignment = Alignment.Center
-                        ) { Icon(state.part.icon, contentDescription = null, tint = Color(0xFF111111), modifier = Modifier.size(28.dp)) }
+                        ) { Icon(state.part.icon, contentDescription = null, tint = LiftColors.OnAccent, modifier = Modifier.size(28.dp)) }
                         Spacer(Modifier.width(14.dp))
                         Column {
                             Text(state.part.title, style = MaterialTheme.typography.headlineLarge)
@@ -196,7 +197,7 @@ private fun ChipRow(
 ) {
     val colors = FilterChipDefaults.filterChipColors(
         selectedContainerColor = accent,
-        selectedLabelColor = Color(0xFF111111),
+        selectedLabelColor = LiftColors.OnAccent,
         containerColor = MaterialTheme.colorScheme.surface
     )
     LazyRow(

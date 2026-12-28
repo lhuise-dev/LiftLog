@@ -1,5 +1,6 @@
 package com.sixeven.liftlog.ui.components
 
+import com.sixeven.liftlog.ui.theme.illustrationFilter
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -72,7 +73,7 @@ val LocalImageLoader = staticCompositionLocalOf<ImageLoader> {
 }
 
 val BodyPart.accent: Color
-    get() = when (this) {
+    @Composable get() = when (this) {
         BodyPart.CHEST -> LiftColors.Chest
         BodyPart.BACK -> LiftColors.Back
         BodyPart.SHOULDERS -> LiftColors.Shoulders
@@ -104,7 +105,7 @@ val TrainingGoal.icon: ImageVector
     }
 
 val TrainingGoal.accent: Color
-    get() = when (this) {
+    @Composable get() = when (this) {
         TrainingGoal.BUILD_MUSCLE -> LiftColors.Lime
         TrainingGoal.GET_STRONGER -> LiftColors.Shoulders
         TrainingGoal.LOSE_FAT -> LiftColors.Ember
@@ -114,7 +115,7 @@ val TrainingGoal.accent: Color
 fun rankColor(hex: String?): Color = try {
     Color(android.graphics.Color.parseColor(hex ?: "#C6F432"))
 } catch (_: IllegalArgumentException) {
-    LiftColors.Lime
+    Color(0xFFC6F432)
 }
 
 @Composable
@@ -271,6 +272,7 @@ fun ExerciseThumb(
                 imageLoader = LocalImageLoader.current,
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
+                colorFilter = illustrationFilter,
                 modifier = Modifier.fillMaxSize().padding(6.dp)
             )
         } else {

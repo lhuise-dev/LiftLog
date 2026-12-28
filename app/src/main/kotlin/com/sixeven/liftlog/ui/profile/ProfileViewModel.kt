@@ -41,6 +41,7 @@ data class ProfileUiState(
     val goalWeightKg: Double? = null,
     val latestWeightKg: Double? = null,
     val imperialLengths: Boolean = false,
+    val themeMode: com.sixeven.liftlog.ui.theme.ThemeMode = com.sixeven.liftlog.ui.theme.ThemeMode.DARK,
     val sex: Sex? = null,
     val rankProgress: RankProgress? = null,
     val isLoading: Boolean = true,
@@ -61,6 +62,9 @@ class ProfileViewModel @Inject constructor(
     val uiState: StateFlow<ProfileUiState> = _uiState.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            repository.themeMode.collect { mode -> _uiState.update { it.copy(themeMode = mode) } }
+        }
         viewModelScope.launch {
             repository.profile.collect { profile ->
                 if (profile != null) {
@@ -229,5 +233,11 @@ class ProfileViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    /** Applies right away; no Save needed. */
+    fun selectTheme(mode: com.sixeven.liftlog.ui.theme.ThemeMode) {
+        _uiState.update { it.copy(themeMode = mode) }
+        viewModelScope.launch { repository.setThemeMode(mode) }
     }
 }

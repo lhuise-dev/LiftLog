@@ -104,7 +104,7 @@ import java.util.Locale
 private val ProgressTabs = listOf("Overview", "Strength", "Body", "History")
 
 /** Accent for everything about the body: weight, BMI and waist. */
-private val BodyAccent = LiftColors.Aqua
+private val BodyAccent: Color @Composable get() = LiftColors.Aqua
 
 @Composable
 fun ProgressScreen(
@@ -186,7 +186,7 @@ private fun LazyListScope.overviewTab(state: ProgressUiState) {
                         progress = { rank.fractionToNextTier },
                         modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
                         color = rankColor(next.colorHex),
-                        trackColor = Color.White.copy(alpha = 0.08f),
+                        trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
                         drawStopIndicator = {}
                     )
                     Text(
@@ -785,7 +785,7 @@ private fun formatLength(cm: Double, imperial: Boolean): String =
     if (imperial) "${BodyInput.lengthText(cm, true)} in" else String.format(Locale.US, "%.0f cm", cm)
 
 private val WaistRisk.color: Color
-    get() = when (this) {
+    @Composable get() = when (this) {
         WaistRisk.HEALTHY -> LiftColors.Cardio
         WaistRisk.RAISED -> LiftColors.Shoulders
         WaistRisk.HIGH -> LiftColors.Ember

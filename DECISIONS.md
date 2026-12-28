@@ -105,3 +105,9 @@
   plus Open Food Facts for packaged foods and barcodes. Requests send only the
   search text or barcode, with a generic User-Agent and no personal data.
   Barcodes use Google's code scanner, so LiftLog needs no camera permission.
+- Light mode: colors come from a palette provided through composition
+  (LiftColors reads the current one), with a dark and a light version. The
+  light palette uses deeper accents (e.g. lime #5B7D00) for at least 4.5:1
+  text contrast on white. The white exercise line art is inverted with a
+  color matrix in light mode instead of storing a second set of images.
+  Dark stays the default because the app was designed for it.

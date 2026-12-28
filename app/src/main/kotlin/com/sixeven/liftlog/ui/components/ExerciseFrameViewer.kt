@@ -1,5 +1,6 @@
 package com.sixeven.liftlog.ui.components
 
+import com.sixeven.liftlog.ui.theme.illustrationFilter
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -114,6 +115,7 @@ fun ExerciseFrameViewer(
             AsyncImage(
                 model = source,
                 imageLoader = LocalImageLoader.current,
+                colorFilter = illustrationFilter,
                 contentDescription = if (i == index) "$contentDescription, ${frameLabel(i, count)}" else null,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier

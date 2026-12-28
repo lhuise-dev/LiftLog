@@ -158,7 +158,7 @@ fun BmiPreview(height: String, weight: String, unit: WeightUnit, modifier: Modif
 }
 
 val BmiCategory.color: Color
-    get() = when (this) {
+    @Composable get() = when (this) {
         BmiCategory.UNDERWEIGHT -> LiftColors.Legs
         BmiCategory.HEALTHY -> LiftColors.Cardio
         BmiCategory.OVERWEIGHT -> LiftColors.Shoulders

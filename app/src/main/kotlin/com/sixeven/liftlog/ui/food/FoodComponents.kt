@@ -61,10 +61,10 @@ import com.sixeven.liftlog.ui.theme.LiftColors
 import java.util.Locale
 import kotlin.math.roundToInt
 
-val ProteinColor = LiftColors.Aqua
-val CarbsColor = LiftColors.Shoulders
-val FatColor = LiftColors.Glutes
-val CaloriesColor = LiftColors.Lime
+val ProteinColor: Color @Composable get() = LiftColors.Aqua
+val CarbsColor: Color @Composable get() = LiftColors.Shoulders
+val FatColor: Color @Composable get() = LiftColors.Glutes
+val CaloriesColor: Color @Composable get() = LiftColors.Lime
 
 fun kcalText(value: Double): String = String.format(Locale.US, "%,d", value.roundToInt())
 

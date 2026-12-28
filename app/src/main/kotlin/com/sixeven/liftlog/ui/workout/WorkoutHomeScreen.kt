@@ -1,5 +1,6 @@
 package com.sixeven.liftlog.ui.workout
 
+import com.sixeven.liftlog.ui.theme.illustrationFilter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -311,7 +312,7 @@ private fun WeeklyCard(state: WorkoutHomeUiState) {
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.extraLarge)
             .background(
-                Brush.linearGradient(listOf(Color(0xFF2B3510), MaterialTheme.colorScheme.surface))
+                Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.surface))
             )
             .padding(20.dp)
     ) {
@@ -322,7 +323,7 @@ private fun WeeklyCard(state: WorkoutHomeUiState) {
                     modifier = Modifier.size(84.dp),
                     strokeWidth = 9.dp,
                     color = MaterialTheme.colorScheme.primary,
-                    trackColor = Color.White.copy(alpha = 0.08f),
+                    trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
                     strokeCap = StrokeCap.Round
                 )
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -350,7 +351,7 @@ private fun WeeklyCard(state: WorkoutHomeUiState) {
                         progress = { rank.fractionToNextTier },
                         modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
                         color = rankColor(next.colorHex),
-                        trackColor = Color.White.copy(alpha = 0.08f),
+                        trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
                         drawStopIndicator = {}
                     )
                     Text(
@@ -408,6 +409,7 @@ private fun BodyPartTile(
                 AsyncImage(
                     model = card.coverImage,
                     imageLoader = LocalImageLoader.current,
+                    colorFilter = illustrationFilter,
                     contentDescription = null,
                     contentScale = ContentScale.Fit,
                     alpha = 0.75f,
@@ -433,7 +435,7 @@ private fun BodyPartTile(
                     Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(accent),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(card.part.icon, contentDescription = null, tint = Color(0xFF111111), modifier = Modifier.size(20.dp))
+                    Icon(card.part.icon, contentDescription = null, tint = LiftColors.OnAccent, modifier = Modifier.size(20.dp))
                 }
                 Spacer(Modifier.weight(1f))
                 Text(card.part.title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)

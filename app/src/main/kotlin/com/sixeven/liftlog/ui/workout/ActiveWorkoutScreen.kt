@@ -357,7 +357,7 @@ private fun RestTimerCard(remaining: Int, total: Int, onAdjust: (Int) -> Unit, o
         Modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.large)
-            .background(Brush.linearGradient(listOf(Color(0xFF3A1F14), MaterialTheme.colorScheme.surface)))
+            .background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.surface)))
             .border(1.dp, LiftColors.Ember.copy(alpha = 0.4f), MaterialTheme.shapes.large)
             .padding(16.dp)
     ) {
@@ -367,7 +367,7 @@ private fun RestTimerCard(remaining: Int, total: Int, onAdjust: (Int) -> Unit, o
                     progress = { if (total > 0) (remaining.toFloat() / total).coerceIn(0f, 1f) else 0f },
                     modifier = Modifier.size(78.dp),
                     color = LiftColors.Ember,
-                    trackColor = Color.White.copy(alpha = 0.08f),
+                    trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
                     strokeWidth = 7.dp,
                     strokeCap = StrokeCap.Round
                 )
