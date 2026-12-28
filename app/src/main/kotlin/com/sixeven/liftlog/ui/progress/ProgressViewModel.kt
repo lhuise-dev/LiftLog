@@ -10,6 +10,7 @@ import com.sixeven.liftlog.data.model.SetType
 import com.sixeven.liftlog.data.model.WeightUnit
 import com.sixeven.liftlog.data.repository.BodyRepository
 import com.sixeven.liftlog.domain.body.BmiCategory
+import com.sixeven.liftlog.domain.body.BodyInput
 import com.sixeven.liftlog.domain.body.BodyMetrics
 import com.sixeven.liftlog.domain.body.TrendPoint
 import com.sixeven.liftlog.domain.body.WaistRisk
@@ -105,6 +106,7 @@ data class ProgressUiState(
     val strength: List<StrengthSummary> = emptyList(),
     val body: BodyUiState = BodyUiState(),
     val error: String? = null,
+    val imperialLengths: Boolean = false,
     val isLoading: Boolean = true
 )
 
@@ -140,7 +142,12 @@ class ProgressViewModel @Inject constructor(
                     weeklyGoal = history.second?.weeklyGoal ?: 3,
                     unit = history.second?.unit ?: WeightUnit.KG
                 ).copy(body = buildBody(history.third, history.second))
-            }.collect { state -> _uiState.update { state.copy(error = it.error) } }
+            }.collect { state -> _uiState.update { state.copy(error = it.error, imperialLengths = it.imperialLengths) } }
+        }
+        viewModelScope.launch {
+            profileRepository.imperialLengths.collect { imperial ->
+                _uiState.update { it.copy(imperialLengths = imperial ?: (it.unit == WeightUnit.LB)) }
+            }
         }
     }
 
@@ -239,33 +246,6 @@ class ProgressViewModel @Inject constructor(
             }
             .sortedBy { it.name.lowercase() }
 
-    /** Saves a weigh-in typed in the user's unit; waist is in cm (kg users) or inches (lb users). */
-    fun logWeight(weightText: String, waistText: String) {
-        val unit = _uiState.value.unit
-        val weight = weightText.replace(',', '.').toDoubleOrNull()
-        if (weight == null || weight <= 0) {
-            _uiState.update { it.copy(error = "Enter your weight.") }
-            return
-        }
-        val waist = waistText.replace(',', '.').trim().takeIf { it.isNotEmpty() }?.toDoubleOrNull()
-        if (waistText.isNotBlank() && waist == null) {
-            _uiState.update { it.copy(error = "Enter a valid waist size or leave it empty.") }
-            return
-        }
-        val weightKg = if (unit == WeightUnit.LB) weight / KG_TO_LB else weight
-        val waistCm = waist?.let { if (unit == WeightUnit.LB) it * CM_PER_INCH else it }
-        viewModelScope.launch {
-            try {
-                bodyRepository.logWeight(weightKg, waistCm)
-                _uiState.update { it.copy(error = null) }
-            } catch (exception: CancellationException) {
-                throw exception
-            } catch (exception: Exception) {
-                _uiState.update { it.copy(error = exception.message ?: "Could not save your weight.") }
-            }
-        }
-    }
-
     fun deleteMeasurement(id: String) {
         viewModelScope.launch { bodyRepository.delete(id) }
     }
@@ -279,7 +259,8 @@ class ProgressViewModel @Inject constructor(
         val latest = entries.lastOrNull()
         val height = profile?.heightCm
         val bmi = if (latest != null && height != null) BodyMetrics.bmi(latest.weightKg, height) else null
-        val waist = entries.lastOrNull { it.waistCm != null }?.waistCm
+        // Skip waists that can't be real (e.g. a height typed into the waist box).
+        val waist = entries.lastOrNull { it.waistCm?.let { cm -> cm in BodyInput.WAIST_RANGE_CM } == true }?.waistCm
         val ratio = if (waist != null && height != null) BodyMetrics.waistToHeight(waist, height) else null
         val monthAgo = LocalDate.now().minusDays(30)
         val trendThen = trend.lastOrNull { !it.date.isAfter(monthAgo) }?.trendKg

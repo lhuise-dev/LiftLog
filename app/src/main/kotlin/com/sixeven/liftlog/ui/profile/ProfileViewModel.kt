@@ -35,13 +35,12 @@ data class ProfileUiState(
     val weeklyGoal: Int = 3,
     val goal: TrainingGoal? = null,
     val experience: ExperienceLevel? = null,
-    val height: String = "",
-    val goalWeight: String = "",
     val age: String = "",
-    /** Current weight; prefilled from the latest weigh-in. */
-    val weight: String = "",
-    val weightEdited: Boolean = false,
+    /** Saved body numbers, shown as summaries; edited in their own sheets. */
+    val heightCm: Double? = null,
+    val goalWeightKg: Double? = null,
     val latestWeightKg: Double? = null,
+    val imperialLengths: Boolean = false,
     val sex: Sex? = null,
     val rankProgress: RankProgress? = null,
     val isLoading: Boolean = true,
@@ -65,6 +64,12 @@ class ProfileViewModel @Inject constructor(
         viewModelScope.launch {
             repository.profile.collect { profile ->
                 if (profile != null) {
+                    // Body numbers are saved from their sheets, so refresh just those
+                    // after the first load and leave unsaved edits to the rest alone.
+                    if (!_uiState.value.isLoading) {
+                        _uiState.update { it.copy(heightCm = profile.heightCm, goalWeightKg = profile.goalWeightKg) }
+                        return@collect
+                    }
                     _uiState.update {
                         it.copy(
                             nickname = profile.nickname,
@@ -74,8 +79,8 @@ class ProfileViewModel @Inject constructor(
                             weeklyGoal = profile.weeklyGoal,
                             goal = profile.trainingGoal,
                             experience = profile.experience,
-                            height = BodyInput.heightText(profile.heightCm),
-                            goalWeight = BodyInput.weightText(profile.goalWeightKg, profile.unit),
+                            heightCm = profile.heightCm,
+                            goalWeightKg = profile.goalWeightKg,
                             age = BodyInput.ageText(profile.birthYear),
                             sex = profile.sex,
                             isLoading = false
@@ -88,13 +93,12 @@ class ProfileViewModel @Inject constructor(
         }
         viewModelScope.launch {
             bodyRepository.measurements.collect { entries ->
-                val latest = entries.lastOrNull()?.weightKg
-                _uiState.update {
-                    it.copy(
-                        latestWeightKg = latest,
-                        weight = if (it.weightEdited) it.weight else BodyInput.weightText(latest, it.unit)
-                    )
-                }
+                _uiState.update { it.copy(latestWeightKg = entries.lastOrNull()?.weightKg) }
+            }
+        }
+        viewModelScope.launch {
+            repository.imperialLengths.collect { imperial ->
+                _uiState.update { it.copy(imperialLengths = imperial ?: false) }
             }
         }
         viewModelScope.launch {
@@ -129,20 +133,8 @@ class ProfileViewModel @Inject constructor(
 
     fun consumeSavedConfirmation() = _uiState.update { it.copy(savedConfirmation = false) }
 
-    /** Switching units converts the goal weight being edited so it keeps its meaning. */
-    fun selectUnit(unit: WeightUnit) = _uiState.update { state ->
-        if (state.unit == unit) return@update state
-        val parsed = BodyInput.parse("", state.weight, state.goalWeight, "", state.unit)
-        state.copy(
-            unit = unit,
-            goalWeight = parsed.goalWeightKg?.let { BodyInput.weightText(it, unit) } ?: state.goalWeight,
-            weight = parsed.weightKg?.let { BodyInput.weightText(it, unit) } ?: state.weight
-        )
-    }
+    fun selectUnit(unit: WeightUnit) = _uiState.update { it.copy(unit = unit, savedConfirmation = false) }
 
-    fun updateHeight(value: String) = _uiState.update { it.copy(height = value, error = null, savedConfirmation = false) }
-    fun updateGoalWeight(value: String) = _uiState.update { it.copy(goalWeight = value, error = null, savedConfirmation = false) }
-    fun updateWeight(value: String) = _uiState.update { it.copy(weight = value, weightEdited = true, error = null, savedConfirmation = false) }
     fun updateAge(value: String) = _uiState.update { it.copy(age = value, error = null, savedConfirmation = false) }
     fun selectSex(sex: Sex) = _uiState.update { it.copy(sex = sex, savedConfirmation = false) }
 
@@ -174,7 +166,7 @@ class ProfileViewModel @Inject constructor(
             _uiState.update { it.copy(error = "Nickname must be 2 to 20 characters.") }
             return
         }
-        val body = BodyInput.parse(current.height, current.weight, current.goalWeight, current.age, current.unit)
+        val body = BodyInput.parse("", "", "", current.age, current.unit)
         if (body.error != null) {
             _uiState.update { it.copy(error = body.error) }
             return
@@ -196,19 +188,13 @@ class ProfileViewModel @Inject constructor(
                         createdAt = existing.createdAt,
                         trainingGoal = current.goal ?: existing.trainingGoal,
                         experience = current.experience ?: existing.experience,
-                        heightCm = body.heightCm,
+                        heightCm = existing.heightCm,
                         birthYear = body.birthYear,
                         sex = current.sex,
-                        goalWeightKg = body.goalWeightKg
+                        goalWeightKg = existing.goalWeightKg
                     )
                 )
                 profileSaved = true
-                val newWeight = body.weightKg
-                val latest = current.latestWeightKg
-                if (newWeight != null && (latest == null || kotlin.math.abs(newWeight - latest) > 0.05)) {
-                    bodyRepository.logWeight(newWeight, null)
-                }
-                _uiState.update { it.copy(weightEdited = false) }
                 if (existing.weeklyGoal != current.weeklyGoal) {
                     progressRepository.recalculateAllPointsAndRecords()
                 }

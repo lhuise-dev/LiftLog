@@ -43,15 +43,20 @@ Run the automated checks before manual testing:
   "Your goal weight" are each optional with Skip for now. Step 7 shows how
   much to lose/gain and the healthy range for the height. The weight entered
   becomes the first weigh-in. Age and sex are not asked in onboarding.
-- Profile sections, in order: Your goal → Goal weight → Your body (height +
-  weight; changing weight logs today's weigh-in) → Identity → Training →
-  Calorie estimates (age, sex). Invalid values show an error instead of
-  saving. Switching kg/lb converts the weights being edited.
-- Progress → Body: log a weight with and without waist; logging again the
-  same day replaces that day's entry; delete a weigh-in.
+- Profile sections, in order: Your goal → Goal weight → Your body →
+  Identity → Training → Calorie estimates (age, sex). Goal weight and Your
+  body are summary rows (e.g. "5′7″ · 70 kg · BMI 24.2") that open a sheet
+  and save on the spot; Save changes never touches height or goal weight.
+- Measurements sheet (Progress → Body "Add measurements"/"Log weight", the BMI
+  card, Profile → Your body): height in cm or ft + in (choice remembered),
+  weight, optional waist (cm or in). A live BMI shows while typing. Saving an
+  unchanged weight does not add a weigh-in. Waists outside 50–200 cm are
+  refused, and old impossible waists are ignored.
+- Progress → Body: delete a weigh-in; logging again the same day replaces it.
 - BMI uses Asian adult ranges (healthy 18.5–22.9, overweight 23–27.4, obese
   27.5+). Without height it asks for it; under 18 it explains growth charts.
-  Waist ÷ height under 0.5 shows Healthy.
+  Waist ÷ height under 0.5 shows Healthy. A high BMI with a healthy waist
+  says the extra weight is likely muscle.
 - Progress → Strength: each weighted exercise shows estimated max, a trend,
   change this month and best sets (one chip per weight).
 - Workout: an exercise done before shows "Try X × reps" (adds 2.5 kg upper /

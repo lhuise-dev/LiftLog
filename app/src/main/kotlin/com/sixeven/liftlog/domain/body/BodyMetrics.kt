@@ -50,7 +50,7 @@ object BodyMetrics {
     }
 
     fun waistToHeight(waistCm: Double, heightCm: Double): Double? =
-        if (waistCm <= 0 || heightCm <= 0) null else waistCm / heightCm
+        if (waistCm !in BodyInput.WAIST_RANGE_CM || heightCm <= 0) null else waistCm / heightCm
 
     /** Under 0.5 is healthy for adults of any height; 0.6 and up is high. */
     fun waistRisk(ratio: Double): WaistRisk = when {

@@ -81,3 +81,8 @@
   and cardio work get no suggestion. Suggestions never change sets without
   the user tapping Use.
 - Smartwatch sync was dropped at the user's request.
+- Height, weight, waist and goal weight are edited in bottom sheets that save
+  immediately (shared BodyEditorViewModel), not in the Profile form, because
+  testers entered a height and left Profile without pressing Save. Heights
+  and waists can be typed in cm or feet/inches (stored metric; the choice is
+  kept in DataStore). Waists outside 50–200 cm are rejected as typos.

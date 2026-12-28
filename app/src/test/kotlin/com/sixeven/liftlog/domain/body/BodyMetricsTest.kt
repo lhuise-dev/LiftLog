@@ -65,6 +65,21 @@ class BodyMetricsTest {
         assertNotNull(BodyInput.parse("17", "", "", "", WeightUnit.KG).error)
         assertNotNull(BodyInput.parse("", "", "", "4", WeightUnit.KG, LocalDate.of(2026, 1, 1)).error)
         assertEquals("28", BodyInput.ageText(1998, LocalDate.of(2026, 1, 1)))
+    }
+
+    @Test
+    fun measurementsConvertFeetAndCatchBadWaists() {
+        val cm = BodyInput.cmFromFeet("5", "7")!!
+        assertEquals(170.2, cm, 0.05)
+        assertEquals(5 to 7, BodyInput.toFeet(cm))
+        assertNull(BodyInput.cmFromFeet("", ""))
+        val ok = BodyInput.parseMeasurements("170", "72", "32", WeightUnit.KG, imperialLengths = true)
+        assertNull(ok.error)
+        assertEquals(81.28, ok.waistCm!!, 0.01)
+        // A 44 cm waist (likely a typo) is refused, and ignored in the ratio.
+        assertNotNull(BodyInput.parseMeasurements("170", "72", "44", WeightUnit.KG, imperialLengths = false).error)
+        assertNull(BodyMetrics.waistToHeight(44.0, 170.0))
+        assertNotNull(BodyInput.parseMeasurements("170", "", "80", WeightUnit.KG, imperialLengths = false).error)
         assertTrue(BodyInput.feetAndInches(170.0) == "5 ft 7 in")
     }
 }

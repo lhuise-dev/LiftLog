@@ -43,6 +43,12 @@ class UserSettings @Inject constructor(@ApplicationContext context: Context) {
         dataStore.edit { preferences -> preferences.remove(SEEN_TOURS) }
     }
 
+    val imperialLengths: Flow<Boolean?> = dataStore.data.map { preferences -> preferences[IMPERIAL_LENGTHS] }
+
+    suspend fun setImperialLengths(imperial: Boolean) {
+        dataStore.edit { preferences -> preferences[IMPERIAL_LENGTHS] = imperial }
+    }
+
     suspend fun clear() {
         dataStore.edit { preferences -> preferences.clear() }
     }
@@ -50,5 +56,6 @@ class UserSettings @Inject constructor(@ApplicationContext context: Context) {
     private companion object {
         val ONBOARDING_COMPLETE = booleanPreferencesKey("onboarding_complete")
         val SEEN_TOURS = stringSetPreferencesKey("seen_tours")
+        val IMPERIAL_LENGTHS = booleanPreferencesKey("imperial_lengths")
     }
 }

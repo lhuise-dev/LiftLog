@@ -27,6 +27,19 @@ class ProfileRepository @Inject constructor(
         userSettings.setOnboardingComplete(true)
     }
 
+    /** Changes part of the saved profile, keeping everything else as it is. */
+    suspend fun updateProfile(transform: (Profile) -> Profile) {
+        database.withTransaction {
+            val current = profileDao.getProfile() ?: return@withTransaction
+            profileDao.saveProfile(ProfileEntity.fromModel(transform(current.toModel())))
+        }
+    }
+
+    /** Whether heights and waists show in feet and inches; null until the user picks. */
+    val imperialLengths: Flow<Boolean?> = userSettings.imperialLengths
+
+    suspend fun setImperialLengths(imperial: Boolean) = userSettings.setImperialLengths(imperial)
+
     suspend fun resetAllData() {
         userSettings.clear()
         database.clearAllTables()

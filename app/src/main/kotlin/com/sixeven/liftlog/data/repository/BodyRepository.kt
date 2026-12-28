@@ -3,6 +3,7 @@ package com.sixeven.liftlog.data.repository
 import com.sixeven.liftlog.data.local.BodyMetricDao
 import com.sixeven.liftlog.data.local.BodyMetricEntity
 import com.sixeven.liftlog.data.model.BodyMeasurement
+import com.sixeven.liftlog.domain.body.BodyInput
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
@@ -30,7 +31,7 @@ class BodyRepository @Inject constructor(
         zone: ZoneId = ZoneId.systemDefault()
     ) {
         require(weightKg.isFinite() && weightKg in 20.0..400.0) { "Enter a weight between 20 and 400 kg." }
-        require(waistCm == null || (waistCm.isFinite() && waistCm in 30.0..250.0)) { "Enter a waist between 30 and 250 cm." }
+        require(waistCm == null || (waistCm.isFinite() && waistCm in BodyInput.WAIST_RANGE_CM)) { "Enter a waist between 50 and 200 cm." }
         val start = date.atStartOfDay(zone).toInstant().toEpochMilli()
         val end = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
         val existing = bodyMetricDao.findBetween(start, end)

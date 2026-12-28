@@ -32,6 +32,8 @@ data class OnboardingUiState(
     val experience: ExperienceLevel = ExperienceLevel.DEFAULT,
     val height: String = "",
     val weight: String = "",
+    /** Height in feet and inches instead of cm; starts from the weight unit. */
+    val imperialLengths: Boolean? = null,
     val goalWeight: String = "",
     val error: String? = null,
     val isSaving: Boolean = false,
@@ -80,6 +82,8 @@ class OnboardingViewModel @Inject constructor(
     fun selectExperience(experience: ExperienceLevel) {
         _uiState.update { it.copy(experience = experience) }
     }
+
+    fun setImperialLengths(imperial: Boolean) = _uiState.update { it.copy(imperialLengths = imperial) }
 
     fun selectUnit(unit: WeightUnit) {
         _uiState.update { it.copy(unit = unit) }
@@ -140,6 +144,7 @@ class OnboardingViewModel @Inject constructor(
                     )
                 )
                 body.weightKg?.let { bodyRepository.logWeight(it, null) }
+                current.imperialLengths?.let { repository.setImperialLengths(it) }
                 _uiState.update { it.copy(isSaving = false, isComplete = true) }
             } catch (exception: CancellationException) {
                 throw exception

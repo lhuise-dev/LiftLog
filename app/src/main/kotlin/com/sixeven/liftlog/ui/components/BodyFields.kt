@@ -1,5 +1,6 @@
 package com.sixeven.liftlog.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +14,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -22,10 +31,85 @@ import androidx.compose.ui.unit.dp
 import com.sixeven.liftlog.data.model.Sex
 import com.sixeven.liftlog.data.model.WeightUnit
 import com.sixeven.liftlog.domain.body.BodyInput
+import com.sixeven.liftlog.domain.body.BmiCategory
 import com.sixeven.liftlog.domain.body.BodyMetrics
+import com.sixeven.liftlog.ui.theme.LiftColors
 import com.sixeven.liftlog.domain.strength.KG_TO_LB
 
-/** Height and current weight, side by side: the two numbers BMI needs. */
+/** Small "cm | ft·in" switch for heights and waists. */
+@Composable
+fun LengthUnitToggle(imperial: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(3.dp)
+    ) {
+        listOf(false to "cm", true to "ft · in").forEach { (value, label) ->
+            val selected = imperial == value
+            Text(
+                label,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
+                    .clickable { onChange(value) }
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            )
+        }
+    }
+}
+
+/**
+ * Height typed in cm, or in feet and inches. Either way [onHeightCm] gets
+ * the height in cm as text, so the form only stores one number.
+ */
+@Composable
+fun HeightField(
+    heightCm: String,
+    onHeightCm: (String) -> Unit,
+    imperial: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val cm = parse(heightCm)
+    if (!imperial) {
+        NumberField(
+            value = heightCm,
+            onValue = onHeightCm,
+            label = "Height",
+            suffix = "cm",
+            helper = cm?.takeIf { it in BodyInput.HEIGHT_RANGE_CM }?.let(BodyInput::feetAndInches),
+            modifier = modifier
+        )
+        return
+    }
+    val initial = cm?.let(BodyInput::toFeet)
+    var feet by rememberSaveable { mutableStateOf(initial?.first?.toString().orEmpty()) }
+    var inches by rememberSaveable { mutableStateOf(initial?.second?.toString().orEmpty()) }
+    fun emit() = onHeightCm(BodyInput.cmFromFeet(feet, inches)?.let(BodyInput::heightText).orEmpty())
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        NumberField(
+            value = feet,
+            onValue = { feet = it.take(1); emit() },
+            label = "Height (feet)",
+            suffix = "ft",
+            decimal = false,
+            helper = cm?.takeIf { it in BodyInput.HEIGHT_RANGE_CM }?.let { "${Math.round(it)} cm" },
+            modifier = Modifier.weight(1f)
+        )
+        NumberField(
+            value = inches,
+            onValue = { inches = it.take(2); emit() },
+            label = "Inches",
+            suffix = "in",
+            decimal = false,
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+/** Height and current weight: the two numbers BMI needs. */
 @Composable
 fun BodySizeFields(
     unit: WeightUnit,
@@ -33,20 +117,53 @@ fun BodySizeFields(
     onHeight: (String) -> Unit,
     weight: String,
     onWeight: (String) -> Unit,
+    imperial: Boolean,
+    onImperial: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        NumberField(
-            value = height,
-            onValue = onHeight,
-            label = "Height",
-            suffix = "cm",
-            helper = parse(height)?.takeIf { it in BodyInput.HEIGHT_RANGE_CM }?.let(BodyInput::feetAndInches),
-            modifier = Modifier.weight(1f)
-        )
-        NumberField(weight, onWeight, "Weight", unit.name.lowercase(), modifier = Modifier.weight(1f))
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Height in", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+            LengthUnitToggle(imperial, onImperial)
+        }
+        key(imperial) { HeightField(height, onHeight, imperial, Modifier.fillMaxWidth()) }
+        NumberField(weight, onWeight, "Weight", unit.name.lowercase(), modifier = Modifier.fillMaxWidth())
+        BmiPreview(height, weight, unit)
     }
 }
+
+/** Live BMI as the user types, so they can see the numbers make sense. */
+@Composable
+fun BmiPreview(height: String, weight: String, unit: WeightUnit, modifier: Modifier = Modifier) {
+    val cm = parse(height)?.takeIf { it in BodyInput.HEIGHT_RANGE_CM }
+    val kg = parse(weight)?.let { if (unit == WeightUnit.LB) it / KG_TO_LB else it }?.takeIf { it in BodyInput.WEIGHT_RANGE_KG }
+    val bmi = if (cm != null && kg != null) BodyMetrics.bmi(kg, cm) else null
+    AnimatedVisibility(bmi != null, modifier) {
+        val value = bmi ?: return@AnimatedVisibility
+        val category = BmiCategory.of(value)
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(MaterialTheme.shapes.medium)
+                .background(category.color.copy(alpha = 0.12f))
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("BMI", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+            Text(String.format(java.util.Locale.US, "%.1f", value), style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.width(8.dp))
+            Text(category.title, style = MaterialTheme.typography.labelLarge, color = category.color)
+        }
+    }
+}
+
+val BmiCategory.color: Color
+    get() = when (this) {
+        BmiCategory.UNDERWEIGHT -> LiftColors.Legs
+        BmiCategory.HEALTHY -> LiftColors.Cardio
+        BmiCategory.OVERWEIGHT -> LiftColors.Shoulders
+        BmiCategory.OBESE -> LiftColors.Ember
+    }
 
 /**
  * The weight the user is working toward, with what it means: how much to gain
@@ -134,10 +251,10 @@ fun CalorieDetailsFields(
     }
 }
 
-private fun parse(text: String): Double? = text.replace(',', '.').toDoubleOrNull()
+internal fun parse(text: String): Double? = text.replace(',', '.').toDoubleOrNull()
 
 @Composable
-private fun NumberField(
+internal fun NumberField(
     value: String,
     onValue: (String) -> Unit,
     label: String,

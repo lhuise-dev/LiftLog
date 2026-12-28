@@ -75,6 +75,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sixeven.liftlog.data.model.WeightUnit
 import com.sixeven.liftlog.domain.body.BmiCategory
+import com.sixeven.liftlog.domain.body.BodyInput
 import com.sixeven.liftlog.domain.body.BodyMetrics
 import com.sixeven.liftlog.domain.body.WaistRisk
 import com.sixeven.liftlog.ui.components.EmptyState
@@ -87,6 +88,9 @@ import com.sixeven.liftlog.ui.components.SecondaryButton
 import com.sixeven.liftlog.ui.components.SegmentedTabs
 import com.sixeven.liftlog.ui.components.TrendChart
 import com.sixeven.liftlog.ui.components.formatWeight
+import com.sixeven.liftlog.ui.components.color
+import com.sixeven.liftlog.ui.body.BodyMeasurementsSheet
+import com.sixeven.liftlog.ui.body.GoalWeightSheet
 import com.sixeven.liftlog.ui.components.formatWeightChange
 import com.sixeven.liftlog.ui.components.rankColor
 import com.sixeven.liftlog.ui.components.weightIn
@@ -103,7 +107,6 @@ private val BodyAccent = LiftColors.Aqua
 
 @Composable
 fun ProgressScreen(
-    onEditBody: () -> Unit = {},
     initialTab: Int = 0,
     viewModel: ProgressViewModel = hiltViewModel()
 ) {
@@ -113,7 +116,8 @@ fun ProgressScreen(
         return
     }
     var tab by rememberSaveable { mutableIntStateOf(initialTab) }
-    var showLogSheet by rememberSaveable { mutableStateOf(false) }
+    var showMeasurements by rememberSaveable { mutableStateOf(false) }
+    var showGoal by rememberSaveable { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().statusBarsPadding(),
@@ -125,25 +129,17 @@ fun ProgressScreen(
         when (tab) {
             0 -> overviewTab(state)
             1 -> strengthTab(state)
-            else -> bodyTab(state, onLog = { showLogSheet = true }, onEditBody = onEditBody, onDelete = viewModel::deleteMeasurement)
+            else -> bodyTab(
+                state,
+                onMeasure = { showMeasurements = true },
+                onEditGoal = { showGoal = true },
+                onDelete = viewModel::deleteMeasurement
+            )
         }
     }
 
-    if (showLogSheet) {
-        LogWeightSheet(
-            unit = state.unit,
-            initialKg = state.body.latestKg,
-            error = state.error,
-            onDismiss = {
-                showLogSheet = false
-                viewModel.clearError()
-            },
-            onSave = { weight, waist ->
-                viewModel.logWeight(weight, waist)
-                showLogSheet = false
-            }
-        )
-    }
+    if (showMeasurements) BodyMeasurementsSheet(onDismiss = { showMeasurements = false })
+    if (showGoal) GoalWeightSheet(onDismiss = { showGoal = false })
 }
 
 // ---------------------------------------------------------------- Overview
@@ -410,13 +406,13 @@ private fun StrengthCard(summary: StrengthSummary, unit: WeightUnit) {
 
 private fun LazyListScope.bodyTab(
     state: ProgressUiState,
-    onLog: () -> Unit,
-    onEditBody: () -> Unit,
+    onMeasure: () -> Unit,
+    onEditGoal: () -> Unit,
     onDelete: (String) -> Unit
 ) {
     val body = state.body
     val unit = state.unit
-    item { WeightHero(body, unit, onLog) }
+    item { WeightHero(body, unit, onMeasure) }
     if (body.trend.size >= 2) {
         item {
             LiftCard {
@@ -442,8 +438,8 @@ private fun LazyListScope.bodyTab(
             }
         }
     }
-    item { GoalWeightCard(body, unit, onEditBody) }
-    item { BmiCard(body, unit, onEditBody) }
+    item { BmiCard(body, unit, onMeasure) }
+    item { GoalWeightCard(body, unit, onEditGoal) }
     item { WaistCard(body) }
     if (body.entries.isNotEmpty()) {
         item { SectionTitle("Weigh-ins", Modifier.padding(top = 8.dp)) }
@@ -453,7 +449,7 @@ private fun LazyListScope.bodyTab(
                     Column(Modifier.weight(1f)) {
                         Text(formatWeight(entry.weightKg, unit), style = MaterialTheme.typography.titleSmall)
                         Text(
-                            formatDate(entry.recordedAt) + (entry.waistCm?.let { " · waist ${formatLength(it, unit)}" } ?: ""),
+                            formatDate(entry.recordedAt) + (entry.waistCm?.takeIf { it in BodyInput.WAIST_RANGE_CM }?.let { " · waist ${formatLength(it, state.imperialLengths)}" } ?: ""),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -483,9 +479,9 @@ private fun WeightHero(body: BodyUiState, unit: WeightUnit, onLog: () -> Unit) {
                 Text("BODY WEIGHT", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (body.latestKg == null) {
-                Text("Track your weight", style = MaterialTheme.typography.headlineSmall)
+                Text("Track your body", style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    "Weigh in once a day or a few times a week, ideally in the morning. LiftLog shows the trend.",
+                    "Add your height and weight once, then weigh in a few times a week, ideally in the morning.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -501,7 +497,7 @@ private fun WeightHero(body: BodyUiState, unit: WeightUnit, onLog: () -> Unit) {
             }
             Spacer(Modifier.height(6.dp))
             PrimaryButton(
-                text = if (body.latestKg == null) "Log your weight" else "Log weight",
+                text = if (body.latestKg == null || body.heightCm == null) "Add measurements" else "Log weight",
                 onClick = onLog,
                 icon = Icons.Filled.Add,
                 modifier = Modifier.fillMaxWidth()
@@ -558,8 +554,8 @@ private fun GoalWeightCard(body: BodyUiState, unit: WeightUnit, onEditBody: () -
 }
 
 @Composable
-private fun BmiCard(body: BodyUiState, unit: WeightUnit, onEditBody: () -> Unit) {
-    LiftCard {
+private fun BmiCard(body: BodyUiState, unit: WeightUnit, onMeasure: () -> Unit) {
+    LiftCard(onClick = onMeasure) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Height, contentDescription = null, tint = BodyAccent, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(10.dp))
@@ -575,15 +571,27 @@ private fun BmiCard(body: BodyUiState, unit: WeightUnit, onEditBody: () -> Unit)
         val bmi = body.bmi
         val category = body.bmiCategory
         when {
-            body.heightCm == null -> {
+            body.heightCm == null || bmi == null -> {
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Add your height to see your BMI and a healthy weight range.",
+                    when {
+                        body.heightCm == null && body.latestKg == null -> "Add your height and weight to see your BMI and a healthy weight range."
+                        body.heightCm == null -> "Add your height to see your BMI and a healthy weight range."
+                        else -> "Add your weight to see your BMI."
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(10.dp))
-                SecondaryButton("Add height", onClick = onEditBody, contentColor = MaterialTheme.colorScheme.primary)
+                SecondaryButton(
+                    when {
+                        body.heightCm == null && body.latestKg == null -> "Add height and weight"
+                        body.heightCm == null -> "Add height"
+                        else -> "Add weight"
+                    },
+                    onClick = onMeasure,
+                    contentColor = MaterialTheme.colorScheme.primary
+                )
             }
             !body.isAdult -> {
                 Spacer(Modifier.height(6.dp))
@@ -593,19 +601,17 @@ private fun BmiCard(body: BodyUiState, unit: WeightUnit, onEditBody: () -> Unit)
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            bmi == null || category == null -> {
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    "Log your weight to see your BMI.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            category == null -> Unit
             else -> {
                 Spacer(Modifier.height(14.dp))
                 BmiScale(bmi)
                 Spacer(Modifier.height(12.dp))
-                Text(category.note, style = MaterialTheme.typography.bodyMedium)
+                val likelyMuscle = category >= BmiCategory.OVERWEIGHT && body.waistRisk == WaistRisk.HEALTHY
+                Text(
+                    if (likelyMuscle) "Above the healthy BMI range, but your waist is healthy, so the extra weight is likely muscle."
+                    else category.note,
+                    style = MaterialTheme.typography.bodyMedium
+                )
                 Spacer(Modifier.height(4.dp))
                 body.healthyRangeKg?.let { range ->
                     Text(
@@ -711,60 +717,6 @@ private fun Legend(color: Color, label: String) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun LogWeightSheet(
-    unit: WeightUnit,
-    initialKg: Double?,
-    error: String?,
-    onDismiss: () -> Unit,
-    onSave: (String, String) -> Unit
-) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var weight by rememberSaveable {
-        mutableStateOf(initialKg?.let { formatWeight(it, unit).substringBefore(' ') }.orEmpty())
-    }
-    var waist by rememberSaveable { mutableStateOf("") }
-    val lengthUnit = if (unit == WeightUnit.LB) "in" else "cm"
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 20.dp).navigationBarsPadding().imePadding(),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text("Log today's weight", style = MaterialTheme.typography.titleLarge)
-            OutlinedTextField(
-                value = weight,
-                onValueChange = { weight = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(6) },
-                label = { Text("Weight") },
-                suffix = { Text(unit.name.lowercase()) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                shape = MaterialTheme.shapes.medium,
-                modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
-                value = waist,
-                onValueChange = { waist = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(5) },
-                label = { Text("Waist (optional)") },
-                suffix = { Text(lengthUnit) },
-                supportingText = { Text("Around your belly button, relaxed") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                shape = MaterialTheme.shapes.medium,
-                modifier = Modifier.fillMaxWidth()
-            )
-            error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-            Text(
-                "Logging again today replaces today's entry.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            PrimaryButton("Save", onClick = { onSave(weight, waist) }, enabled = weight.isNotBlank(), modifier = Modifier.fillMaxWidth())
-            TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Cancel") }
-        }
-    }
-}
-
 // ---------------------------------------------------------------- Rank up
 
 @Composable
@@ -818,16 +770,8 @@ private const val MAX_LISTED_ENTRIES = 12
 private fun formatDate(timestamp: Long): String =
     SimpleDateFormat("MMM d", Locale.getDefault()).format(Date(timestamp))
 
-private fun formatLength(cm: Double, unit: WeightUnit): String =
-    if (unit == WeightUnit.LB) String.format(Locale.US, "%.1f in", cm / 2.54) else String.format(Locale.US, "%.0f cm", cm)
-
-private val BmiCategory.color: Color
-    get() = when (this) {
-        BmiCategory.UNDERWEIGHT -> LiftColors.Legs
-        BmiCategory.HEALTHY -> LiftColors.Cardio
-        BmiCategory.OVERWEIGHT -> LiftColors.Shoulders
-        BmiCategory.OBESE -> LiftColors.Ember
-    }
+private fun formatLength(cm: Double, imperial: Boolean): String =
+    if (imperial) "${BodyInput.lengthText(cm, true)} in" else String.format(Locale.US, "%.0f cm", cm)
 
 private val WaistRisk.color: Color
     get() = when (this) {

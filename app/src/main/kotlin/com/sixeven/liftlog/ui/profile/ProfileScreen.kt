@@ -58,9 +58,21 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sixeven.liftlog.data.model.WeightUnit
 import com.sixeven.liftlog.ui.components.AvatarImage
 import com.sixeven.liftlog.ui.components.AvatarPicker
-import com.sixeven.liftlog.ui.components.BodySizeFields
 import com.sixeven.liftlog.ui.components.CalorieDetailsFields
-import com.sixeven.liftlog.ui.components.GoalWeightField
+import com.sixeven.liftlog.ui.components.formatWeight
+import com.sixeven.liftlog.ui.body.BodyMeasurementsSheet
+import com.sixeven.liftlog.ui.body.GoalWeightSheet
+import com.sixeven.liftlog.domain.body.BmiCategory
+import com.sixeven.liftlog.domain.body.BodyInput
+import com.sixeven.liftlog.domain.body.BodyMetrics
+import com.sixeven.liftlog.ui.theme.LiftColors
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.MonitorWeight
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.layout.size
+import java.util.Locale
 import com.sixeven.liftlog.ui.components.LiftCard
 import com.sixeven.liftlog.ui.components.LiftTopBar
 import com.sixeven.liftlog.ui.components.LoadingState
@@ -79,6 +91,10 @@ fun ProfileScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showResetDialog by remember { mutableStateOf(false) }
+    var showBodySheet by rememberSaveable { mutableStateOf(false) }
+    var showGoalSheet by rememberSaveable { mutableStateOf(false) }
+    if (showBodySheet) BodyMeasurementsSheet(onDismiss = { showBodySheet = false })
+    if (showGoalSheet) GoalWeightSheet(onDismiss = { showGoalSheet = false })
 
     LaunchedEffect(state.resetComplete) {
         if (state.resetComplete) onResetComplete()
@@ -210,34 +226,26 @@ fun ProfileScreen(
         }
 
         SectionTitle("Goal weight", subtitle = "What you're working toward")
-        LiftCard {
-            GoalWeightField(
-                unit = state.unit,
-                goalWeight = state.goalWeight,
-                onGoalWeight = viewModel::updateGoalWeight,
-                currentKg = state.weight.replace(',', '.').toDoubleOrNull()?.let {
-                    if (state.unit == WeightUnit.LB) it / com.sixeven.liftlog.domain.strength.KG_TO_LB else it
-                } ?: state.latestWeightKg,
-                heightCm = state.height.replace(',', '.').toDoubleOrNull()?.takeIf { it in 100.0..250.0 }
-            )
-        }
+        SummaryRow(
+            icon = Icons.Filled.Flag,
+            tint = LiftColors.Shoulders,
+            title = state.goalWeightKg?.let { formatWeight(it, state.unit) } ?: "Set a goal weight",
+            subtitle = goalSubtitle(state),
+            onClick = { showGoalSheet = true }
+        )
 
-        SectionTitle("Your body", subtitle = "For your BMI and progress")
-        LiftCard {
-            BodySizeFields(
-                unit = state.unit,
-                height = state.height,
-                onHeight = viewModel::updateHeight,
-                weight = state.weight,
-                onWeight = viewModel::updateWeight
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "Changing your weight here logs today's weigh-in.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        SectionTitle("Your body", subtitle = "Height and weight, for your BMI")
+        SummaryRow(
+            icon = Icons.Filled.MonitorWeight,
+            tint = LiftColors.Aqua,
+            title = if (state.heightCm == null && state.latestWeightKg == null) "Add height and weight"
+            else listOfNotNull(
+                state.heightCm?.let { heightLabel(it, state.imperialLengths) } ?: "No height",
+                state.latestWeightKg?.let { formatWeight(it, state.unit) } ?: "no weight"
+            ).joinToString(" · "),
+            subtitle = bmiSubtitle(state),
+            onClick = { showBodySheet = true }
+        )
 
         SectionTitle("Identity")
         LiftCard {
@@ -416,6 +424,51 @@ fun CreditsScreen(onBack: () -> Unit) {
             }
         }
     }
+}
+
+/** A tappable card that shows a saved value and opens its editor. */
+@Composable
+private fun SummaryRow(icon: ImageVector, tint: Color, title: String, subtitle: String?, onClick: () -> Unit) {
+    LiftCard(onClick = onClick) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(40.dp).clip(CircleShape).background(tint.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                subtitle?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Icon(Icons.Filled.Edit, contentDescription = "Edit", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+private fun heightLabel(cm: Double, imperial: Boolean): String =
+    if (imperial) BodyInput.toFeet(cm).let { (ft, inch) -> "$ft′$inch″" } else "${Math.round(cm)} cm"
+
+private fun goalSubtitle(state: ProfileUiState): String {
+    val goal = state.goalWeightKg ?: return "Sets your food targets later on"
+    val current = state.latestWeightKg ?: return "Log your weight to track it"
+    val change = goal - current
+    return when {
+        kotlin.math.abs(change) < 0.3 -> "You're at your goal"
+        change > 0 -> "${formatWeight(change, state.unit)} to gain"
+        else -> "${formatWeight(-change, state.unit)} to lose"
+    }
+}
+
+private fun bmiSubtitle(state: ProfileUiState): String {
+    val cm = state.heightCm
+    val kg = state.latestWeightKg
+    if (cm == null || kg == null) return if (cm == null) "Add your height to see your BMI" else "Add your weight to see your BMI"
+    val bmi = BodyMetrics.bmi(kg, cm) ?: return ""
+    return String.format(Locale.US, "BMI %.1f · %s", bmi, BmiCategory.of(bmi).title)
 }
 
 @Composable

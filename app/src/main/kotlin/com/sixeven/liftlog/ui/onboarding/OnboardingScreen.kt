@@ -275,7 +275,9 @@ fun OnboardingScreen(
                                 height = state.height,
                                 onHeight = viewModel::updateHeight,
                                 weight = state.weight,
-                                onWeight = viewModel::updateWeight
+                                onWeight = viewModel::updateWeight,
+                                imperial = state.imperialLengths ?: (state.unit == WeightUnit.LB),
+                                onImperial = viewModel::setImperialLengths
                             )
                         }
                         else -> {
