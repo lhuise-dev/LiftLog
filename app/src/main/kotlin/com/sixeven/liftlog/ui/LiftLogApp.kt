@@ -33,15 +33,22 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import coil3.ImageLoader
 import coil3.network.ktor3.KtorNetworkFetcherFactory
 import coil3.svg.SvgDecoder
 import com.sixeven.liftlog.ui.onboarding.OnboardingScreen
+import com.sixeven.liftlog.ui.history.PastWorkoutScreen
+import com.sixeven.liftlog.ui.history.WorkoutHistoryScreen
+import com.sixeven.liftlog.ui.history.WorkoutSummaryScreen
 import com.sixeven.liftlog.ui.profile.CreditsScreen
 import com.sixeven.liftlog.ui.profile.ProfileScreen
 import com.sixeven.liftlog.ui.workout.ExerciseDetailScreen
 import com.sixeven.liftlog.ui.workout.ExerciseLibraryScreen
+import com.sixeven.liftlog.ui.workout.ActiveWorkoutScreen
+import com.sixeven.liftlog.ui.workout.RoutineEditorScreen
+import com.sixeven.liftlog.ui.workout.WorkoutHomeScreen
 
 private data class AppTab(
     val route: String,
@@ -136,14 +143,59 @@ fun LiftLogApp(modifier: Modifier = Modifier) {
                 )
             }
             composable("workout") {
-                WorkoutStartScreen(onOpenLibrary = { navController.navigate("library") })
+                WorkoutHomeScreen(
+                    imageLoader = imageLoader,
+                    onOpenWorkout = { navController.navigate("active/$it") },
+                    onEditRoutine = { navController.navigate("routineEditor/$it") },
+                    onCreateRoutine = { navController.navigate("routineEditor/new") },
+                    onBrowseExercises = { navController.navigate("library") }
+                )
             }
-            composable("history") { PlaceholderScreen("History") }
+            composable("history") {
+                WorkoutHistoryScreen(onOpenWorkout = {
+                    navController.navigate("pastWorkout/$it")
+                })
+            }
             composable("progress") { PlaceholderScreen("Progress") }
+            composable("routineEditor/{routineId}") {
+                RoutineEditorScreen(
+                    navController = navController,
+                    onDone = { navController.popBackStack() }
+                )
+            }
+            composable("active/{workoutId}") {
+                ActiveWorkoutScreen(
+                    navController = navController,
+                    onFinish = { navController.navigate("summary/$it") },
+                    onDiscard = { navController.popBackStack() }
+                )
+            }
+            composable("summary/{workoutId}") {
+                WorkoutSummaryScreen(onDone = {
+                    navController.navigate("workout") {
+                        popUpTo("workout") { inclusive = false }
+                        launchSingleTop = true
+                    }
+                })
+            }
+            composable("pastWorkout/{workoutId}") {
+                PastWorkoutScreen(onBack = { navController.popBackStack() })
+            }
             composable("library") {
                 ExerciseLibraryScreen(
                     onExerciseSelected = { slug ->
                         navController.navigate("exercise/$slug")
+                    }
+                )
+            }
+            composable("exercisePicker/{target}") {
+                ExerciseLibraryScreen(
+                    selectionMode = true,
+                    onExerciseSelected = { slug ->
+                        navController.previousBackStackEntry
+                            ?.savedStateHandle
+                            ?.set("selectedExerciseSlug", slug)
+                        navController.popBackStack()
                     }
                 )
             }
@@ -168,26 +220,6 @@ fun LiftLogApp(modifier: Modifier = Modifier) {
             composable("credits") {
                 CreditsScreen(onBack = { navController.popBackStack() })
             }
-        }
-    }
-}
-
-@Composable
-private fun WorkoutStartScreen(onOpenLibrary: () -> Unit) {
-    androidx.compose.foundation.layout.Column(
-        modifier = Modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
-    ) {
-        Text("Workout", style = MaterialTheme.typography.headlineMedium)
-        Text(
-            "Start logging with exercises from your library, or create a custom exercise.",
-            modifier = Modifier.padding(vertical = 12.dp)
-        )
-        androidx.compose.material3.Button(
-            onClick = onOpenLibrary,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Browse exercises")
         }
     }
 }

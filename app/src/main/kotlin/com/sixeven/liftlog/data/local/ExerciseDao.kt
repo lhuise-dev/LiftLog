@@ -17,6 +17,9 @@ interface ExerciseDao {
     @Query("SELECT * FROM exercises WHERE slug = :slug LIMIT 1")
     fun observeBySlug(slug: String): Flow<ExerciseEntity?>
 
+    @Query("SELECT * FROM exercises WHERE slug = :slug LIMIT 1")
+    suspend fun findBySlug(slug: String): ExerciseEntity?
+
     @Query("SELECT COUNT(*) FROM exercises WHERE isCustom = 0")
     suspend fun catalogCount(): Int
 

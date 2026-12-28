@@ -1,0 +1,328 @@
+package com.sixeven.liftlog.ui.workout
+
+import android.util.Log
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.sixeven.liftlog.data.model.PreviousSet
+import com.sixeven.liftlog.data.model.Profile
+import com.sixeven.liftlog.data.model.SetType
+import com.sixeven.liftlog.data.model.WeightUnit
+import com.sixeven.liftlog.data.model.WorkoutSession
+import com.sixeven.liftlog.data.notification.RestTimerNotifier
+import com.sixeven.liftlog.data.repository.ProfileRepository
+import com.sixeven.liftlog.data.repository.WorkoutRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+data class ActiveWorkoutUiState(
+    val session: WorkoutSession? = null,
+    val unit: WeightUnit = WeightUnit.KG,
+    val defaultRestSeconds: Int = 90,
+    val notes: String = "",
+    val weightDrafts: Map<String, String> = emptyMap(),
+    val repsDrafts: Map<String, String> = emptyMap(),
+    val previousSets: Map<String, List<PreviousSet>> = emptyMap(),
+    val restTimerRemaining: Int? = null,
+    val isLoading: Boolean = true,
+    val isFinishing: Boolean = false,
+    val finishComplete: Boolean = false,
+    val discardComplete: Boolean = false,
+    val error: String? = null
+)
+
+@HiltViewModel
+class ActiveWorkoutViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
+    private val workoutRepository: WorkoutRepository,
+    profileRepository: ProfileRepository,
+    private val restTimerNotifier: RestTimerNotifier
+) : ViewModel() {
+    private val workoutId: String = checkNotNull(savedStateHandle["workoutId"])
+    private val _uiState = MutableStateFlow(ActiveWorkoutUiState())
+    val uiState: StateFlow<ActiveWorkoutUiState> = _uiState.asStateFlow()
+    private val previousLoaded = mutableSetOf<String>()
+    private val setUpdateMutex = Mutex()
+    private var timerJob: Job? = null
+
+    init {
+        viewModelScope.launch {
+            profileRepository.profile.collect { profile ->
+                if (profile != null) applyProfile(profile)
+            }
+        }
+        viewModelScope.launch {
+            workoutRepository.observeWorkout(workoutId).collect { session ->
+                if (session == null) {
+                    _uiState.update { it.copy(isLoading = false, error = "Workout not found.") }
+                    return@collect
+                }
+                val current = _uiState.value
+                val weightDrafts = current.weightDrafts.toMutableMap()
+                val repsDrafts = current.repsDrafts.toMutableMap()
+                session.exercises.flatMap { it.sets }.forEach { set ->
+                    weightDrafts.putIfAbsent(set.id, formatWeight(set.weightKg, current.unit))
+                    repsDrafts.putIfAbsent(set.id, set.reps.toString())
+                }
+                _uiState.update {
+                    it.copy(
+                        session = session,
+                        notes = if (it.isLoading) session.workout.notes else it.notes,
+                        weightDrafts = weightDrafts,
+                        repsDrafts = repsDrafts,
+                        isLoading = false
+                    )
+                }
+                session.exercises.filter { previousLoaded.add(it.exerciseSlug) }.forEach { exercise ->
+                    val previous = workoutRepository.previousSets(exercise.exerciseSlug, workoutId)
+                    _uiState.update {
+                        it.copy(previousSets = it.previousSets + (exercise.exerciseSlug to previous))
+                    }
+                }
+            }
+        }
+    }
+
+    fun updateNotes(value: String) {
+        _uiState.update { it.copy(notes = value) }
+    }
+
+    fun formatWeightForDisplay(weightKg: Double): String =
+        formatWeight(weightKg, _uiState.value.unit)
+
+    fun updateWeight(setId: String, value: String) {
+        _uiState.update { it.copy(weightDrafts = it.weightDrafts + (setId to value)) }
+        val displayWeight = value.toDoubleOrNull() ?: return
+        if (!displayWeight.isFinite() || displayWeight < 0) return
+        val weightKg = if (_uiState.value.unit == WeightUnit.LB) {
+            displayWeight / KG_TO_LB
+        } else {
+            displayWeight
+        }
+        viewModelScope.launch {
+            try {
+                setUpdateMutex.withLock {
+                    workoutRepository.updateSetWeight(setId, weightKg)
+                }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                Log.e("ActiveWorkoutViewModel", "Could not save the set weight.", exception)
+                _uiState.update { it.copy(error = "Could not save set weight.") }
+            }
+        }
+    }
+
+    fun updateReps(setId: String, value: String) {
+        _uiState.update { it.copy(repsDrafts = it.repsDrafts + (setId to value)) }
+        val reps = value.toIntOrNull() ?: return
+        if (reps < 0) return
+        viewModelScope.launch {
+            try {
+                setUpdateMutex.withLock {
+                    workoutRepository.updateSetReps(setId, reps)
+                }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                Log.e("ActiveWorkoutViewModel", "Could not save the set reps.", exception)
+                _uiState.update { it.copy(error = "Could not save reps.") }
+            }
+        }
+    }
+
+    fun updateSetType(setId: String, type: SetType) {
+        viewModelScope.launch {
+            try {
+                workoutRepository.updateSetType(setId, type)
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                Log.e("ActiveWorkoutViewModel", "Could not change set type.", exception)
+                _uiState.update { it.copy(error = "Could not update set type.") }
+            }
+        }
+    }
+
+    fun completeSet(setId: String, completed: Boolean) {
+        val state = _uiState.value
+        if (completed) {
+            val weight = state.weightDrafts[setId]?.toDoubleOrNull()
+            val reps = state.repsDrafts[setId]?.toIntOrNull()
+            if (weight == null || weight < 0 || reps == null || reps < 0) {
+                _uiState.update { it.copy(error = "Enter a valid weight and rep count first.") }
+                return
+            }
+            val weightKg = if (state.unit == WeightUnit.LB) weight / KG_TO_LB else weight
+            viewModelScope.launch {
+                try {
+                    setUpdateMutex.withLock {
+                        workoutRepository.updateSetWeight(setId, weightKg)
+                        workoutRepository.updateSetReps(setId, reps)
+                        workoutRepository.setCompleted(setId, true)
+                    }
+                    startRestTimer()
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (exception: Exception) {
+                    Log.e("ActiveWorkoutViewModel", "Could not complete the set.", exception)
+                    _uiState.update { it.copy(error = "Could not complete this set.") }
+                }
+            }
+        } else {
+            viewModelScope.launch {
+                try {
+                    workoutRepository.setCompleted(setId, false)
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (exception: Exception) {
+                    Log.e("ActiveWorkoutViewModel", "Could not reopen the set.", exception)
+                    _uiState.update { it.copy(error = "Could not update this set.") }
+                }
+            }
+        }
+    }
+
+    fun addSet(workoutExerciseId: String) {
+        viewModelScope.launch {
+            try {
+                workoutRepository.addSet(workoutExerciseId)
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                Log.e("ActiveWorkoutViewModel", "Could not add a set.", exception)
+                _uiState.update { it.copy(error = "Could not add a set.") }
+            }
+        }
+    }
+
+    fun addExercise(slug: String) {
+        viewModelScope.launch {
+            try {
+                workoutRepository.addExercise(workoutId, slug)
+                _uiState.update { it.copy(error = null) }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                Log.e("ActiveWorkoutViewModel", "Could not add an exercise.", exception)
+                _uiState.update {
+                    it.copy(error = exception.message ?: "Could not add this exercise.")
+                }
+            }
+        }
+    }
+
+    fun adjustRestTimer(seconds: Int) {
+        val remaining = (_uiState.value.restTimerRemaining ?: return) + seconds
+        val adjusted = remaining.coerceAtLeast(0)
+        _uiState.update { it.copy(restTimerRemaining = adjusted) }
+        restTimerNotifier.scheduleFinished(adjusted)
+    }
+
+    fun skipRestTimer() {
+        timerJob?.cancel()
+        timerJob = null
+        restTimerNotifier.cancel()
+        _uiState.update { it.copy(restTimerRemaining = null) }
+    }
+
+    fun finishWorkout() {
+        val notes = _uiState.value.notes
+        viewModelScope.launch {
+            _uiState.update { it.copy(isFinishing = true, error = null) }
+            try {
+                workoutRepository.finishWorkout(workoutId, notes)
+                skipRestTimer()
+                _uiState.update { it.copy(isFinishing = false, finishComplete = true) }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                Log.e("ActiveWorkoutViewModel", "Could not finish the workout.", exception)
+                _uiState.update {
+                    it.copy(isFinishing = false, error = "Could not finish this workout.")
+                }
+            }
+        }
+    }
+
+    fun discardWorkout() {
+        viewModelScope.launch {
+            try {
+                workoutRepository.deleteWorkout(workoutId)
+                skipRestTimer()
+                _uiState.update { it.copy(discardComplete = true) }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                Log.e("ActiveWorkoutViewModel", "Could not discard the workout.", exception)
+                _uiState.update { it.copy(error = "Could not discard this workout.") }
+            }
+        }
+    }
+
+    private fun applyProfile(profile: Profile) {
+        val oldUnit = _uiState.value.unit
+        _uiState.update { state ->
+            state.copy(
+                unit = profile.unit,
+                defaultRestSeconds = profile.defaultRestSeconds,
+                weightDrafts = if (oldUnit == profile.unit) state.weightDrafts else {
+                    state.session?.exercises.orEmpty().flatMap { it.sets }.associate { set ->
+                        set.id to formatWeight(set.weightKg, profile.unit)
+                    }
+                }
+            )
+        }
+    }
+
+    private fun startRestTimer() {
+        timerJob?.cancel()
+        var remaining = _uiState.value.defaultRestSeconds
+        _uiState.update { it.copy(restTimerRemaining = remaining) }
+        restTimerNotifier.scheduleFinished(remaining)
+        timerJob = viewModelScope.launch {
+            while (true) {
+                val current = _uiState.value.restTimerRemaining ?: break
+                if (current <= 0) break
+                delay(1_000)
+                _uiState.update { state ->
+                    val currentRemaining = state.restTimerRemaining
+                    if (currentRemaining == null) state
+                    else state.copy(restTimerRemaining = (currentRemaining - 1).coerceAtLeast(0))
+                }
+            }
+            _uiState.update {
+                if (it.restTimerRemaining == 0) it.copy(restTimerRemaining = null) else it
+            }
+            timerJob = null
+        }
+    }
+
+    private fun formatWeight(weightKg: Double, unit: WeightUnit): String {
+        val displayWeight = if (unit == WeightUnit.LB) weightKg * KG_TO_LB else weightKg
+        return if (displayWeight == displayWeight.toLong().toDouble()) {
+            displayWeight.toLong().toString()
+        } else {
+            displayWeight.toString()
+        }
+    }
+
+    override fun onCleared() {
+        timerJob?.cancel()
+        super.onCleared()
+    }
+
+    private companion object {
+        const val KG_TO_LB = 2.2046226218
+    }
+}

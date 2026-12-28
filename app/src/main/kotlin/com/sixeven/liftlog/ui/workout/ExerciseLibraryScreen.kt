@@ -48,6 +48,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun ExerciseLibraryScreen(
     onExerciseSelected: (String) -> Unit,
+    selectionMode: Boolean = false,
     viewModel: ExerciseLibraryViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -105,7 +106,10 @@ fun ExerciseLibraryScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("Exercise library", style = MaterialTheme.typography.headlineSmall)
+                Text(
+                    if (selectionMode) "Choose an exercise" else "Exercise library",
+                    style = MaterialTheme.typography.headlineSmall
+                )
                 OutlinedButton(onClick = viewModel::openCustomExerciseDialog) {
                     Text("Add custom")
                 }
