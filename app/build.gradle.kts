@@ -71,6 +71,10 @@ kotlin {
     }
 }
 
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
@@ -98,6 +102,7 @@ dependencies {
     implementation(libs.vico.compose.m3)
     implementation(libs.vico.views)
     implementation(libs.hilt.android)
+    implementation(libs.hilt.navigation.compose)
 
     ksp(libs.androidx.room.compiler)
     ksp(libs.hilt.compiler)

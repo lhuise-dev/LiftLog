@@ -1,0 +1,134 @@
+package com.sixeven.liftlog.ui.profile
+
+import android.util.Log
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.sixeven.liftlog.data.model.Profile
+import com.sixeven.liftlog.data.model.WeightUnit
+import com.sixeven.liftlog.data.repository.ProfileRepository
+import com.sixeven.liftlog.domain.profile.NicknameValidator
+import com.sixeven.liftlog.ui.onboarding.AvatarPresets
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+
+data class ProfileUiState(
+    val nickname: String = "",
+    val avatarId: String = AvatarPresets.first().id,
+    val unit: WeightUnit = WeightUnit.KG,
+    val defaultRestSeconds: Int = 90,
+    val weeklyGoal: Int = 3,
+    val isLoading: Boolean = true,
+    val isSaving: Boolean = false,
+    val resetComplete: Boolean = false,
+    val error: String? = null
+)
+
+@HiltViewModel
+class ProfileViewModel @Inject constructor(
+    private val repository: ProfileRepository
+) : ViewModel() {
+    private val _uiState = MutableStateFlow(ProfileUiState())
+    val uiState: StateFlow<ProfileUiState> = _uiState.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            repository.profile.collect { profile ->
+                if (profile != null) {
+                    _uiState.update {
+                        it.copy(
+                            nickname = profile.nickname,
+                            avatarId = profile.avatarId,
+                            unit = profile.unit,
+                            defaultRestSeconds = profile.defaultRestSeconds,
+                            weeklyGoal = profile.weeklyGoal,
+                            isLoading = false
+                        )
+                    }
+                } else {
+                    _uiState.update { it.copy(isLoading = false) }
+                }
+            }
+        }
+    }
+
+    fun updateNickname(value: String) = _uiState.update {
+        it.copy(nickname = value, error = null)
+    }
+
+    fun selectAvatar(avatarId: String) {
+        if (AvatarPresets.all.none { it.id == avatarId }) return
+        _uiState.update { it.copy(avatarId = avatarId) }
+    }
+
+    fun selectUnit(unit: WeightUnit) = _uiState.update { it.copy(unit = unit) }
+
+    fun updateRestSeconds(value: String) {
+        val seconds = value.filter(Char::isDigit).take(3).toIntOrNull() ?: 0
+        if (seconds in 0..600) {
+            _uiState.update { it.copy(defaultRestSeconds = seconds) }
+        }
+    }
+
+    fun updateWeeklyGoal(value: String) {
+        val goal = value.filter(Char::isDigit).take(2).toIntOrNull() ?: 1
+        if (goal in 1..14) _uiState.update { it.copy(weeklyGoal = goal) }
+    }
+
+    fun save() {
+        val current = _uiState.value
+        val nickname = NicknameValidator.normalize(current.nickname)
+        if (nickname == null) {
+            _uiState.update { it.copy(error = "Nickname must be 2 to 20 characters.") }
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSaving = true, error = null) }
+            try {
+                val existing = repository.profile.firstOrNull()
+                    ?: throw IllegalStateException("Profile is not available.")
+                repository.saveProfile(
+                    Profile(
+                        nickname = nickname,
+                        avatarId = current.avatarId,
+                        unit = current.unit,
+                        defaultRestSeconds = current.defaultRestSeconds,
+                        weeklyGoal = current.weeklyGoal,
+                        createdAt = existing.createdAt
+                    )
+                )
+                _uiState.update { it.copy(isSaving = false) }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                Log.e("ProfileViewModel", "Could not save profile settings.", exception)
+                _uiState.update {
+                    it.copy(isSaving = false, error = "Could not save settings. Please try again.")
+                }
+            }
+        }
+    }
+
+    fun resetAllData() {
+        viewModelScope.launch {
+            try {
+                repository.resetAllData()
+                _uiState.update { it.copy(resetComplete = true, error = null) }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                Log.e("ProfileViewModel", "Could not reset local data.", exception)
+                _uiState.update {
+                    it.copy(error = "Could not reset data. Please try again.")
+                }
+            }
+        }
+    }
+}
