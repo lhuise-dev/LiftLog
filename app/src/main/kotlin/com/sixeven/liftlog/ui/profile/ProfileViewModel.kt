@@ -3,7 +3,9 @@ package com.sixeven.liftlog.ui.profile
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.sixeven.liftlog.data.model.ExperienceLevel
 import com.sixeven.liftlog.data.model.Profile
+import com.sixeven.liftlog.data.model.TrainingGoal
 import com.sixeven.liftlog.data.model.WeightUnit
 import com.sixeven.liftlog.data.model.AvatarPreset
 import com.sixeven.liftlog.data.model.AvatarPresetDefaults
@@ -29,9 +31,12 @@ data class ProfileUiState(
     val unit: WeightUnit = WeightUnit.KG,
     val defaultRestSeconds: Int = 90,
     val weeklyGoal: Int = 3,
+    val goal: TrainingGoal? = null,
+    val experience: ExperienceLevel? = null,
     val rankProgress: RankProgress? = null,
     val isLoading: Boolean = true,
     val isSaving: Boolean = false,
+    val savedConfirmation: Boolean = false,
     val resetComplete: Boolean = false,
     val error: String? = null
 )
@@ -56,6 +61,8 @@ class ProfileViewModel @Inject constructor(
                             unit = profile.unit,
                             defaultRestSeconds = profile.defaultRestSeconds,
                             weeklyGoal = profile.weeklyGoal,
+                            goal = profile.trainingGoal,
+                            experience = profile.experience,
                             isLoading = false
                         )
                     }
@@ -94,7 +101,18 @@ class ProfileViewModel @Inject constructor(
         _uiState.update { it.copy(avatarId = avatarId) }
     }
 
+    fun consumeSavedConfirmation() = _uiState.update { it.copy(savedConfirmation = false) }
+
     fun selectUnit(unit: WeightUnit) = _uiState.update { it.copy(unit = unit) }
+
+    /** Picking a goal also moves the rest timer to that goal's typical rest; it stays editable. */
+    fun selectGoal(goal: TrainingGoal) = _uiState.update {
+        it.copy(goal = goal, defaultRestSeconds = goal.defaultRestSeconds, savedConfirmation = false)
+    }
+
+    fun selectExperience(experience: ExperienceLevel) = _uiState.update {
+        it.copy(experience = experience, savedConfirmation = false)
+    }
 
     fun updateRestSeconds(value: String) {
         val seconds = value.filter(Char::isDigit).take(3).toIntOrNull() ?: 0
@@ -117,7 +135,7 @@ class ProfileViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isSaving = true, error = null) }
+            _uiState.update { it.copy(isSaving = true, savedConfirmation = false, error = null) }
             var profileSaved = false
             try {
                 val existing = repository.profile.firstOrNull()
@@ -129,14 +147,16 @@ class ProfileViewModel @Inject constructor(
                         unit = current.unit,
                         defaultRestSeconds = current.defaultRestSeconds,
                         weeklyGoal = current.weeklyGoal,
-                        createdAt = existing.createdAt
+                        createdAt = existing.createdAt,
+                        trainingGoal = current.goal ?: existing.trainingGoal,
+                        experience = current.experience ?: existing.experience
                     )
                 )
                 profileSaved = true
                 if (existing.weeklyGoal != current.weeklyGoal) {
                     progressRepository.recalculateAllPointsAndRecords()
                 }
-                _uiState.update { it.copy(isSaving = false) }
+                _uiState.update { it.copy(isSaving = false, savedConfirmation = true) }
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {

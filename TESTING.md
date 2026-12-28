@@ -9,17 +9,60 @@ Run the automated checks before manual testing:
 
 ## Onboarding and profile
 
-- Install and launch with no network; create a 2–20 character nickname, choose
-  an avatar and weight unit, and verify onboarding completes.
+- Install and launch with no network; step through the three onboarding steps
+  (nickname, avatar, weight unit), use Back between steps, and verify
+  onboarding completes on "Let's lift".
+- Verify all eight athlete avatars render in onboarding and Profile, and the
+  chosen avatar appears on Train and Profile.
 - Try an invalid/blank nickname and verify it cannot be saved.
 - Change nickname, avatar, units, default rest time, and weekly workout goal;
   save, restart the app, and verify the values persist.
 - Open Credits and verify the artwork and license/source links.
 
+## Goal and experience
+
+- In onboarding, verify steps 3 and 4 ask for a goal (Build muscle, Get
+  stronger, Lose fat, Stay fit) and an experience level (New, Some,
+  Experienced), and that the rest timer starts at the goal's rest (90 s,
+  150 s, 45 s, 45 s).
+- Upgrade from a build without goals: verify existing data is kept and Train
+  shows "Set your training goal", which opens Profile; after saving a goal the
+  card disappears.
+- In Profile, change the goal and verify the rest timer follows it (still
+  editable) and Train shows "Goal: …". With Lose fat, Cardio & Mobility leads
+  the grid and a cardio tip shows; Stay fit shows its own tip.
+- Open an exercise and verify four plans (Muscle, Strength, Lean, Endurance),
+  the goal's plan preselected and marked with a dot, and list badges matching
+  the goal. New removes one set (never below 3); Experienced adds one (max 5).
+
+## Train flow: body part → preview → workout
+
+- On Train, verify the eight focus cards (Chest, Back, Shoulders, Arms, Legs,
+  Glutes, Core, Cardio & Mobility) show artwork and exercise counts.
+- Open a focus card; filter by sub-muscle and equipment, search, and verify the
+  list and its sets × reps badges update.
+- Open an exercise; verify the preview plays slowly (about 1.7 s per frame),
+  cross-fades without flicker, pauses/resumes on tap, and steps on swipe. The
+  screen shows only the name, one muscle/equipment line, three plan options,
+  a sets/reps card with the rest time, and the Start button.
+- Pick each plan, adjust sets/reps, and tap Start workout; verify the workout
+  opens with that many pre-filled sets. With a workout already running, verify
+  the button reads "Add to workout" and appends the exercise.
+
+## First-run tips
+
+- After onboarding, verify a spotlight tour appears on Train (weekly card,
+  focus cards, bottom navigation), on the first exercise preview (animation,
+  plans, Start button), and in the first workout (set card, points checklist,
+  Finish button). Next, Skip, Got it, tapping the dim area, and Back all work.
+- Verify a finished or skipped tour never reappears, including after a
+  restart, and that leaving a screen mid-tour shows that tour again next time.
+- Profile → Replay tips shows every tour again; Reset all data also resets them.
+
 ## Exercise content and offline use
 
 - With network access, let the exercise catalog load; search and filter it,
-  open an exercise, and verify its three illustrations animate.
+  open an exercise, and verify its three illustrations play in the preview.
 - Pull to refresh, then disable networking and verify the cached catalog and
   illustrations remain available.
 - With an empty catalog and no network, verify the retry/offline state is
@@ -28,8 +71,12 @@ Run the automated checks before manual testing:
 ## Workouts, routines, and rest timer
 
 - Create, edit, start, and delete a routine.
-- Start a workout, add exercises, enter sets, change set types, and complete a
-  set; verify previous-session values and the rest timer controls.
+- Start a workout, add exercises, enter sets, tap a set number to cycle
+  Working → Warm-up (W) → Drop (D), and complete a set; verify previous-session
+  values, the elapsed timer, and the rest timer controls.
+- Complete a set and verify the remaining unchecked sets show a lock while the
+  rest timer runs; tapping one shows "End the rest timer to log your next set".
+  Tap End rest (or let it expire) and verify the next set can be checked.
 - Lock the device while the rest timer is running and verify its notification
   and vibration. On Android 13+, verify the notification permission prompt.
 - Force-stop/reopen during an active workout and verify the workout can resume.
@@ -37,8 +84,12 @@ Run the automated checks before manual testing:
 
 ## Points, PRs, ranks, and history
 
-- Finish a workout with fewer than three completed working sets and verify it
-  earns no points; repeat with a duration under ten minutes.
+- During a workout, verify the points checklist counts completed working sets
+  (x/3) and minutes (x/10) and turns to "This workout will earn points".
+- Finish a workout with fewer than three completed working sets and verify the
+  "Finish without points?" prompt appears, Keep going returns to the workout,
+  and Finish anyway saves it with no points; repeat under ten minutes.
+- Finish a valid bodyweight workout (0 kg sets) and verify it earns points.
 - Finish a valid workout and verify the point breakdown, PRs, and total.
 - Finish three valid workouts in a week and verify the weekly and streak
   bonuses; finish a third workout on one day and verify the daily limit.

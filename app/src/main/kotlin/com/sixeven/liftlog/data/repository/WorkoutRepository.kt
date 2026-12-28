@@ -101,6 +101,55 @@ class WorkoutRepository @Inject constructor(
         }
     }
 
+    /**
+     * Adds [exerciseSlug] with [targetSets] pre-filled sets of [targetReps] to the
+     * active workout, starting a new workout first if none is in progress.
+     * Returns the id of the workout the exercise is in.
+     */
+    suspend fun addExerciseToActiveWorkout(
+        exerciseSlug: String,
+        targetSets: Int,
+        targetReps: Int
+    ): String {
+        require(targetSets in 1..20) { "Choose between 1 and 20 sets." }
+        require(targetReps in 1..999) { "Choose a valid rep target." }
+        val exercise = exerciseDao.findBySlug(exerciseSlug)
+            ?: throw IllegalArgumentException("Exercise is not available offline.")
+        var workoutId = ""
+        database.withTransaction {
+            workoutId = workoutDao.getActiveWorkoutId() ?: UUID.randomUUID().toString().also { id ->
+                workoutDao.insert(
+                    WorkoutEntity(
+                        id = id,
+                        routineId = null,
+                        startedAt = System.currentTimeMillis(),
+                        endedAt = null,
+                        notes = "",
+                        pointsEarned = 0
+                    )
+                )
+            }
+            if (workoutDao.getExercise(workoutId, exerciseSlug) != null) return@withTransaction
+            addExerciseRows(workoutId, exerciseSlug, exercise.name, workoutDao.exerciseCount(workoutId))
+            val row = workoutDao.getExercise(workoutId, exerciseSlug)
+                ?: throw IllegalStateException("Could not add the exercise.")
+            repeat(targetSets) { index ->
+                workoutDao.insertSet(
+                    SetEntity(
+                        id = UUID.randomUUID().toString(),
+                        workoutExerciseId = row.id,
+                        setNumber = index + 1,
+                        weightKg = 0.0,
+                        reps = targetReps,
+                        setType = SetType.WORKING.name,
+                        isCompleted = false
+                    )
+                )
+            }
+        }
+        return workoutId
+    }
+
     suspend fun addSet(workoutExerciseId: String) {
         database.withTransaction {
             val previous = workoutDao.getLastSet(workoutExerciseId)

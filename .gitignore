@@ -8,3 +8,6 @@ captures/
 *.iml
 __pycache__/
 *.py[cod]
+
+# Locally exported test builds
+/apk/

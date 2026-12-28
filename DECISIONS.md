@@ -23,3 +23,45 @@
 - Points and current personal records are rebuilt from finished workout
   history in the same Room transaction after a finish, past-set edit, or
   deletion. The ledger sum remains the only source of truth for total points.
+- The UI uses a fixed dark "Gym Floor" palette (charcoal base, electric-lime
+  primary, ember accent) instead of Material dynamic color. The supplied
+  exercise illustrations are white silhouettes, so they need a dark surface
+  to be legible, and a fixed brand palette keeps the app consistent across
+  devices.
+- After onboarding, Train opens on body-part focus cards. The eight groups and
+  their catalog-muscle mapping live in `domain/catalog/BodyPart.kt`; an
+  exercise belongs to every group that matches one of its primary muscles.
+- Set and rep recommendations are general goal-based ranges chosen by
+  exercise type (`domain/catalog/RepSchemes`), not exercise-specific coaching.
+  The preview's tips are labeled as general training tips for the same reason,
+  and the catalog's empty `instructions` are still not invented.
+- The movement preview shows each frame for about 1.7 s by default (was
+  0.6 s), cross-fades preloaded frames, and offers pause, step, swipe and a
+  Slow/Normal/Fast speed toggle.
+- Avatars are eight original athlete illustrations. Bundled avatars always use
+  the in-app art and names, even if the remote catalog still lists the older
+  color-named presets; migration `202612280002_athlete_avatars.sql` updates
+  the remote rows when applied.
+- The points rule itself is unchanged (10 minutes and 3 completed working
+  sets). Testers read zero-point workouts as a bug, so the active workout now
+  shows a live checklist toward those thresholds and confirms before finishing
+  a workout that will not earn points.
+- While the rest timer runs, unchecked sets are locked; the user ends the rest
+  (or lets it expire) to log the next set. Completed sets can still be
+  unchecked to correct mistakes.
+- First-run tips are spotlight tours per screen (Train, exercise preview,
+  workout). A tour counts as seen only when finished or skipped, so one that
+  is interrupted is offered again. Seen tours are stored in DataStore, cleared
+  by Reset all data, and replayable from Profile.
+- Training goal and experience level replace the earlier Beginner /
+  Intermediate / Advanced plan labels. Each exercise offers one plan per goal
+  (Muscle, Strength, Lean, Endurance); experience changes only the number of
+  sets. Plans never drop below 3 sets so a single exercise done as suggested
+  still meets the 3-working-set points rule. Points and ranks stay
+  goal-neutral.
+- Gender is not collected: nothing in LiftLog's plans or scoring would differ
+  by sex, so it would be sensitive data with no effect.
+- Goal and experience are nullable profile columns (Room v5, migration 4→5)
+  so profiles created earlier are prompted to choose instead of being given a
+  silent default. Choosing a goal sets the default rest timer, which the user
+  can still edit.

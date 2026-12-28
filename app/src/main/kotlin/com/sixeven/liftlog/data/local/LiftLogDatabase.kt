@@ -18,7 +18,7 @@ import androidx.room.RoomDatabase
         WorkoutExerciseEntity::class,
         SetEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 @androidx.room.TypeConverters(CatalogConverters::class)

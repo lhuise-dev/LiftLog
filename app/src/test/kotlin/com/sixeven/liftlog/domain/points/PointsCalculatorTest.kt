@@ -23,6 +23,32 @@ class PointsCalculatorTest {
     }
 
     @Test
+    fun bodyweightWorkoutWithZeroKgSetsEarnsPoints() {
+        val bodyweight = workout(
+            "pushups",
+            monday,
+            durationMinutes = 12,
+            exercises = exerciseSet(1, 3, 0.0, 9)
+        )
+
+        val result = PointsCalculator.calculate(listOf(bodyweight), weeklyGoal = 3, zoneId = utc)
+
+        // 50 completion + 3 sets x 2 + 100 first workout, plus any PR bonus.
+        assertTrue((result.workoutPoints["pushups"] ?: 0) >= 156)
+    }
+
+    @Test
+    fun workoutWithTwoWorkingSetsEarnsNothing() {
+        val result = PointsCalculator.calculate(
+            listOf(workout("two-sets", monday, setCount = 2, durationMinutes = 30)),
+            weeklyGoal = 3,
+            zoneId = utc
+        )
+
+        assertEquals(0, result.workoutPoints["two-sets"])
+    }
+
+    @Test
     fun thirdPointsEligibleWorkoutInOneDayEarnsNothing() {
         val workouts = listOf(
             workout("one", monday),

@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.sixeven.liftlog.data.model.Profile
 import com.sixeven.liftlog.data.model.AvatarPreset
 import com.sixeven.liftlog.data.model.AvatarPresetDefaults
+import com.sixeven.liftlog.data.model.ExperienceLevel
+import com.sixeven.liftlog.data.model.TrainingGoal
 import com.sixeven.liftlog.data.model.WeightUnit
 import com.sixeven.liftlog.data.repository.AvatarRepository
 import com.sixeven.liftlog.data.repository.ProfileRepository
@@ -24,6 +26,8 @@ data class OnboardingUiState(
     val avatarId: String = AvatarPresetDefaults.all.first().id,
     val avatarPresets: List<AvatarPreset> = AvatarPresetDefaults.all,
     val unit: WeightUnit = WeightUnit.KG,
+    val goal: TrainingGoal = TrainingGoal.DEFAULT,
+    val experience: ExperienceLevel = ExperienceLevel.DEFAULT,
     val error: String? = null,
     val isSaving: Boolean = false,
     val isComplete: Boolean = false
@@ -63,6 +67,14 @@ class OnboardingViewModel @Inject constructor(
         _uiState.update { it.copy(avatarId = avatarId) }
     }
 
+    fun selectGoal(goal: TrainingGoal) {
+        _uiState.update { it.copy(goal = goal) }
+    }
+
+    fun selectExperience(experience: ExperienceLevel) {
+        _uiState.update { it.copy(experience = experience) }
+    }
+
     fun selectUnit(unit: WeightUnit) {
         _uiState.update { it.copy(unit = unit) }
     }
@@ -84,7 +96,11 @@ class OnboardingViewModel @Inject constructor(
                     Profile(
                         nickname = nickname,
                         avatarId = current.avatarId,
-                        unit = current.unit
+                        unit = current.unit,
+                        // Rest timer starts at the typical rest for the chosen goal.
+                        defaultRestSeconds = current.goal.defaultRestSeconds,
+                        trainingGoal = current.goal,
+                        experience = current.experience
                     )
                 )
                 _uiState.update { it.copy(isSaving = false, isComplete = true) }

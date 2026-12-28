@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><!-- LiftLog original avatar: Zen -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFD36B"/>
+      <stop offset="1" stop-color="#B07A0C"/>
+    </linearGradient>
+    <clipPath id="clip"><circle cx="64" cy="64" r="64"/></clipPath>
+  </defs>
+  <g clip-path="url(#clip)">
+  <rect width="128" height="128" rx="64" fill="url(#bg)"/>
+  <circle cx="100" cy="26" r="30" fill="#FFFFFF" fill-opacity="0.10"/>
+  <path d="M38 52c-2 20 0 34 6 40h40c6-6 8-20 6-40z" fill="#17110D"/>
+  <path d="M14 128c2-26 22-39 50-39s48 13 50 39z" fill="#8E5B3E"/>
+  <path d="M36 128l5-30q23 13 46 0l5 30z" fill="#1B1F27"/>
+  <path d="M41 98q23 13 46 0" stroke="#FFC145" stroke-width="3" fill="none"/>
+  <rect x="53" y="72" width="22" height="22" rx="9" fill="#77482F"/>
+  <circle cx="42" cy="58" r="5.5" fill="#77482F"/>
+  <circle cx="86" cy="58" r="5.5" fill="#77482F"/>
+  <ellipse cx="64" cy="56" rx="22" ry="25" fill="#8E5B3E"/>
+  <path d="M52 51.5q4-3 8 0M68 51.5q4-3 8 0" stroke="#1B1F27" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+  <circle cx="56" cy="58" r="2.8" fill="#1B1F27"/>
+  <circle cx="72" cy="58" r="2.8" fill="#1B1F27"/>
+  <path d="M56.5 67.5q7.5 6.5 15 0" stroke="#1B1F27" stroke-width="2.8" stroke-linecap="round" fill="none"/>
+  <path d="M41 54c0-20 10-31 23-31s23 11 23 31c-5-8-13-12-23-12s-18 4-23 12z" fill="#17110D"/><rect x="40" y="40" width="48" height="7" rx="3.5" fill="#4FD1C5"/>
+  </g>
+</svg>

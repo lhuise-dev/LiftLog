@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -27,11 +28,27 @@ class UserSettings @Inject constructor(@ApplicationContext context: Context) {
         }
     }
 
+    /** Ids of the first-run tip tours the user has already seen. */
+    val seenTours: Flow<Set<String>> = dataStore.data.map { preferences ->
+        preferences[SEEN_TOURS] ?: emptySet()
+    }
+
+    suspend fun markTourSeen(id: String) {
+        dataStore.edit { preferences ->
+            preferences[SEEN_TOURS] = (preferences[SEEN_TOURS] ?: emptySet()) + id
+        }
+    }
+
+    suspend fun resetTours() {
+        dataStore.edit { preferences -> preferences.remove(SEEN_TOURS) }
+    }
+
     suspend fun clear() {
         dataStore.edit { preferences -> preferences.clear() }
     }
 
     private companion object {
         val ONBOARDING_COMPLETE = booleanPreferencesKey("onboarding_complete")
+        val SEEN_TOURS = stringSetPreferencesKey("seen_tours")
     }
 }

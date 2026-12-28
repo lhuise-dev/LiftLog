@@ -1,21 +1,38 @@
 package com.sixeven.liftlog.ui.history
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -25,15 +42,34 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sixeven.liftlog.data.model.WeightUnit
 import com.sixeven.liftlog.data.model.WorkoutSession
+import com.sixeven.liftlog.ui.components.EmptyState
+import com.sixeven.liftlog.ui.components.LiftCard
+import com.sixeven.liftlog.ui.components.LiftTopBar
+import com.sixeven.liftlog.ui.components.LoadingState
+import com.sixeven.liftlog.ui.components.Pill
+import com.sixeven.liftlog.ui.components.PrimaryButton
+import com.sixeven.liftlog.ui.components.SecondaryButton
+import com.sixeven.liftlog.ui.components.SectionTitle
+import com.sixeven.liftlog.ui.components.StatBlock
+import com.sixeven.liftlog.ui.theme.LiftColors
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+
+private const val KG_TO_LB = 2.2046226218
 
 @Composable
 fun WorkoutHistoryScreen(
@@ -42,23 +78,34 @@ fun WorkoutHistoryScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    if (state.isLoading) {
-        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
-            CircularProgressIndicator()
-        }
-    } else if (state.workouts.isEmpty()) {
-        Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
-            Text("Your finished workouts will appear here.")
-        }
-    } else {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            items(state.workouts, key = { it.workout.id }) { workout ->
-                WorkoutHistoryCard(workout = workout, onClick = {
-                    onOpenWorkout(workout.workout.id)
-                })
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Text(
+            "History",
+            style = MaterialTheme.typography.headlineMedium,
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 4.dp)
+        )
+        when {
+            state.isLoading -> LoadingState()
+            state.workouts.isEmpty() -> EmptyState(
+                icon = Icons.Filled.History,
+                title = "No workouts yet",
+                message = "Finish your first workout and it will show up here with all your sets."
+            )
+            else -> LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                item {
+                    Text(
+                        "${state.workouts.size} workouts logged",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                items(state.workouts, key = { it.workout.id }) { workout ->
+                    WorkoutHistoryCard(workout = workout, onClick = { onOpenWorkout(workout.workout.id) })
+                }
             }
         }
     }
@@ -66,21 +113,48 @@ fun WorkoutHistoryScreen(
 
 @Composable
 private fun WorkoutHistoryCard(workout: WorkoutSession, onClick: () -> Unit) {
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                formatDate(workout.workout.startedAt),
-                style = MaterialTheme.typography.titleMedium
-            )
-            Text(
-                "${workout.exercises.size} exercises · ${duration(workout)}",
-                style = MaterialTheme.typography.bodyMedium
-            )
-            Text(
-                workout.exercises.joinToString { it.exerciseName },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+    val date = Date(workout.workout.startedAt)
+    LiftCard(onClick = onClick, contentPadding = PaddingValues(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(
+                Modifier
+                    .size(54.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    SimpleDateFormat("MMM", Locale.getDefault()).format(date).uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(SimpleDateFormat("d", Locale.getDefault()).format(date), style = MaterialTheme.typography.titleLarge)
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    SimpleDateFormat("EEEE · h:mm a", Locale.getDefault()).format(date),
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(
+                    "${workout.exercises.size} exercises · ${duration(workout)} · ${completedSets(workout)} sets",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    workout.exercises.joinToString { it.exerciseName },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (workout.workout.pointsEarned > 0) {
+                Pill("+${workout.workout.pointsEarned}", color = MaterialTheme.colorScheme.primary, icon = Icons.Filled.Bolt)
+            } else {
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }
@@ -92,63 +166,148 @@ fun WorkoutSummaryScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     if (state.isLoading) {
-        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
-            CircularProgressIndicator()
-        }
+        LoadingState()
         return
     }
     val session = state.session
     if (session == null) {
-        Column(Modifier.fillMaxSize().padding(24.dp)) {
-            Text("Workout not found.")
-            TextButton(onClick = onDone) { Text("Done") }
-        }
+        EmptyState(Icons.Filled.History, "Workout not found", "It may have been deleted.", actionLabel = "Done", onAction = onDone)
         return
-    }
-    val completedSets = session.exercises.sumOf { exercise ->
-        exercise.sets.count { it.isCompleted }
     }
     val volumeKg = session.exercises.sumOf { exercise ->
         exercise.sets.filter { it.isCompleted }.sumOf { it.weightKg * it.reps }
     }
-    Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Text("Workout complete", style = MaterialTheme.typography.headlineMedium)
-        Text(formatDate(session.workout.startedAt), style = MaterialTheme.typography.titleMedium)
-        Text("Duration: ${duration(session)}")
-        Text("Exercises: ${session.exercises.size}")
-        Text("Completed sets: $completedSets")
-        Text("Volume: ${"%.1f".format(Locale.getDefault(), volumeKg)} kg")
-        Text("Points earned: ${session.workout.pointsEarned}")
-        if (state.workoutAwards.isNotEmpty()) {
-            Text("Points breakdown", style = MaterialTheme.typography.titleMedium)
-            state.workoutAwards.forEach { award ->
-                Text("+${award.amount} · ${award.description}")
+    val factor = if (state.unit == WeightUnit.LB) KG_TO_LB else 1.0
+    Column(Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .statusBarsPadding()
+                .padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Spacer(Modifier.height(16.dp))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(MaterialTheme.shapes.extraLarge)
+                    .background(Brush.linearGradient(listOf(Color(0xFF2B3510), MaterialTheme.colorScheme.surface)))
+                    .padding(24.dp)
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                    Box(
+                        Modifier.size(64.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(36.dp))
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text("Workout complete!", style = MaterialTheme.typography.headlineMedium)
+                    Text(formatDate(session.workout.startedAt), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        "+${session.workout.pointsEarned} points",
+                        style = MaterialTheme.typography.displaySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    if (session.workout.pointsEarned == 0) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "Workouts earn points when they last at least 10 minutes and include 3 or more completed working sets (max 2 point-earning workouts per day).",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                    }
+                }
             }
-        }
-        Text("Personal records", style = MaterialTheme.typography.titleMedium)
-        if (state.workoutRecords.isEmpty()) {
-            Text("No personal records set in this workout.")
-        } else {
-            state.workoutRecords.forEach { record ->
-                Text("${record.exerciseName} · ${record.type.name.replace('_', ' ')}")
+            LiftCard {
+                Row(Modifier.fillMaxWidth()) {
+                    StatBlock(duration(session), "Duration", Modifier.weight(1f))
+                    StatBlock("${completedSets(session)}", "Sets", Modifier.weight(1f))
+                    StatBlock(
+                        "%,.0f".format(Locale.getDefault(), volumeKg * factor),
+                        "Volume (${state.unit.name.lowercase()})",
+                        Modifier.weight(1f)
+                    )
+                }
             }
-        }
-        state.rankProgress?.let { rank ->
-            Text("Current rank: ${rank.currentTier.name} · ${rank.totalPoints} points")
-            rank.nextTier?.let {
-                Text("${rank.pointsToNextTier - rank.pointsIntoCurrentTier} points to ${it.name}")
+            if (state.workoutAwards.isNotEmpty()) {
+                SectionTitle("Points breakdown")
+                LiftCard {
+                    state.workoutAwards.forEach { award ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                            Text(award.description, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                            Text("+${award.amount}", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
             }
-        }
-        session.exercises.forEach { exercise ->
-            Text(exercise.exerciseName, style = MaterialTheme.typography.titleSmall)
-            exercise.sets.filter { it.isCompleted }.forEach { set ->
-                Text("Set ${set.setNumber}: ${set.weightKg} kg × ${set.reps}")
+            if (state.workoutRecords.isNotEmpty()) {
+                SectionTitle("New personal records")
+                state.workoutRecords.forEach { record ->
+                    LiftCard(border = LiftColors.Ember.copy(alpha = 0.4f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.Star, contentDescription = null, tint = LiftColors.Ember)
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text(record.exerciseName, style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    when (record.type) {
+                                        com.sixeven.liftlog.domain.points.PersonalRecordType.MAX_WEIGHT -> "Heaviest weight"
+                                        com.sixeven.liftlog.domain.points.PersonalRecordType.EST_1RM -> "Estimated 1RM"
+                                        com.sixeven.liftlog.domain.points.PersonalRecordType.MAX_REPS -> "Most reps"
+                                        com.sixeven.liftlog.domain.points.PersonalRecordType.VOLUME -> "Best volume"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
             }
+            state.rankProgress?.let { rank ->
+                LiftCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.EmojiEvents, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text("${rank.currentTier.name} · ${rank.totalPoints} points", style = MaterialTheme.typography.titleSmall)
+                            rank.nextTier?.let {
+                                Text(
+                                    "${(rank.pointsToNextTier - rank.pointsIntoCurrentTier).coerceAtLeast(0)} points to ${it.name}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            SectionTitle("Exercises")
+            session.exercises.forEach { exercise ->
+                LiftCard {
+                    Text(exercise.exerciseName, style = MaterialTheme.typography.titleSmall)
+                    val done = exercise.sets.filter { it.isCompleted }
+                    if (done.isEmpty()) {
+                        Text("No completed sets", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    done.forEach { set ->
+                        Text(
+                            "Set ${set.setNumber}: ${formatWeight(set.weightKg * factor)} ${state.unit.name.lowercase()} × ${set.reps}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
         }
-        Button(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text("Done") }
+        Box(Modifier.navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp)) {
+            PrimaryButton("Done", onClick = onDone, modifier = Modifier.fillMaxWidth())
+        }
     }
 }
 
@@ -166,103 +325,122 @@ fun PastWorkoutScreen(
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
             title = { Text("Delete workout?") },
-            text = { Text("This will remove the workout and its sets.") },
+            text = { Text("This removes the workout and its sets. Points and records will be recalculated.") },
             confirmButton = {
                 TextButton(onClick = {
                     showDeleteDialog = false
                     viewModel.deleteWorkout()
-                }) { Text("Delete") }
+                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = {
-                TextButton(onClick = { showDeleteDialog = false }) { Text("Cancel") }
-            }
+            dismissButton = { TextButton(onClick = { showDeleteDialog = false }) { Text("Cancel") } }
         )
     }
 
-    if (state.isLoading) {
-        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
-            CircularProgressIndicator()
-        }
-        return
-    }
-    val session = state.session
-    if (session == null) {
-        Column(Modifier.fillMaxSize().padding(24.dp)) {
-            Text("Workout not found.")
-            TextButton(onClick = onBack) { Text("Back") }
-        }
-        return
-    }
-    Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Text("Workout details", style = MaterialTheme.typography.headlineSmall)
-        Text(formatDate(session.workout.startedAt))
-        Text("Duration: ${duration(session)}")
-        session.exercises.forEach { exercise ->
-            Text(exercise.exerciseName, style = MaterialTheme.typography.titleMedium)
-            exercise.sets.forEach { set ->
-            val draft = state.setDrafts[set.id]
-            val displayWeight = if (state.unit == com.sixeven.liftlog.data.model.WeightUnit.LB) {
-                set.weightKg * 2.2046226218
-            } else {
-                set.weightKg
+    Column(Modifier.fillMaxSize()) {
+        LiftTopBar(
+            title = "Workout details",
+            onBack = onBack,
+            actions = {
+                androidx.compose.material3.IconButton(onClick = { showDeleteDialog = true }) {
+                    Icon(Icons.Filled.Delete, contentDescription = "Delete workout", tint = MaterialTheme.colorScheme.error)
+                }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    "Set ${set.setNumber}" +
-                        if (set.isCompleted) " · completed" else " · not completed"
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = draft?.weight
-                            ?: "%.1f".format(java.util.Locale.getDefault(), displayWeight),
-                        onValueChange = { viewModel.updateSetWeight(set.id, it) },
-                        label = { Text(state.unit.name) },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = draft?.reps ?: set.reps.toString(),
-                        onValueChange = { viewModel.updateSetReps(set.id, it) },
-                        label = { Text("Reps") },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true
-                    )
-                    Button(
-                        onClick = { viewModel.saveSet(set.id) },
-                        enabled = draft != null && session.workout.endedAt != null &&
-                            state.savingSetId != set.id
-                    ) {
-                        Text(if (state.savingSetId == set.id) "Saving" else "Save")
+        )
+        if (state.isLoading) {
+            LoadingState()
+            return@Column
+        }
+        val session = state.session
+        if (session == null) {
+            EmptyState(Icons.Filled.History, "Workout not found", "It may have been deleted.")
+            return@Column
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            LiftCard {
+                Text(formatDate(session.workout.startedAt), style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth()) {
+                    StatBlock(duration(session), "Duration", Modifier.weight(1f))
+                    StatBlock("${completedSets(session)}", "Sets", Modifier.weight(1f))
+                    StatBlock("+${session.workout.pointsEarned}", "Points", Modifier.weight(1f), color = MaterialTheme.colorScheme.primary)
+                }
+            }
+            session.exercises.forEach { exercise ->
+                LiftCard {
+                    Text(exercise.exerciseName, style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(8.dp))
+                    exercise.sets.forEach { set ->
+                        val draft = state.setDrafts[set.id]
+                        val displayWeight = if (state.unit == WeightUnit.LB) set.weightKg * KG_TO_LB else set.weightKg
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                "${set.setNumber}",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = if (set.isCompleted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.width(22.dp)
+                            )
+                            OutlinedTextField(
+                                value = draft?.weight ?: "%.1f".format(Locale.getDefault(), displayWeight),
+                                onValueChange = { viewModel.updateSetWeight(set.id, it) },
+                                label = { Text(state.unit.name) },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                shape = MaterialTheme.shapes.small,
+                                modifier = Modifier.weight(1f)
+                            )
+                            OutlinedTextField(
+                                value = draft?.reps ?: set.reps.toString(),
+                                onValueChange = { viewModel.updateSetReps(set.id, it) },
+                                label = { Text("Reps") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                shape = MaterialTheme.shapes.small,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(
+                                onClick = { viewModel.saveSet(set.id) },
+                                enabled = draft != null && session.workout.endedAt != null && state.savingSetId != set.id
+                            ) { Text(if (state.savingSetId == set.id) "…" else "Save") }
+                        }
                     }
                 }
             }
-            }
+            OutlinedTextField(
+                value = state.notes,
+                onValueChange = viewModel::updateNotes,
+                label = { Text("Workout notes") },
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth()
+            )
+            state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            SecondaryButton("Save notes", onClick = viewModel::saveNotes, modifier = Modifier.fillMaxWidth())
+            Spacer(Modifier.height(16.dp))
         }
-        OutlinedTextField(
-            value = state.notes,
-            onValueChange = viewModel::updateNotes,
-            label = { Text("Workout notes") },
-            modifier = Modifier.fillMaxWidth()
-        )
-        state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = viewModel::saveNotes) { Text("Save notes") }
-            OutlinedButton(onClick = { showDeleteDialog = true }) { Text("Delete workout") }
-        }
-        TextButton(onClick = onBack) { Text("Back to history") }
     }
 }
 
+private fun completedSets(session: WorkoutSession): Int =
+    session.exercises.sumOf { exercise -> exercise.sets.count { it.isCompleted } }
+
 private fun duration(session: WorkoutSession): String {
     val end = session.workout.endedAt ?: System.currentTimeMillis()
-    val totalMinutes = TimeUnit.MILLISECONDS.toMinutes(
-        (end - session.workout.startedAt).coerceAtLeast(0)
-    )
-    return "${totalMinutes / 60}h ${totalMinutes % 60}m"
+    val totalMinutes = TimeUnit.MILLISECONDS.toMinutes((end - session.workout.startedAt).coerceAtLeast(0))
+    return if (totalMinutes >= 60) "${totalMinutes / 60}h ${totalMinutes % 60}m" else "${totalMinutes}m"
 }
+
+private fun formatWeight(value: Double): String =
+    if (value % 1.0 == 0.0) value.toLong().toString() else "%.1f".format(Locale.getDefault(), value)
 
 private fun formatDate(timestamp: Long): String =
     SimpleDateFormat("EEE, MMM d · h:mm a", Locale.getDefault()).format(Date(timestamp))

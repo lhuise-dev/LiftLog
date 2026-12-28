@@ -32,13 +32,17 @@ data class AvatarPreset(
 
 object AvatarPresetDefaults {
     val all = listOf(
-        AvatarPreset("avatar-01", "Cobalt", "file:///android_asset/avatars/avatar-01.svg"),
-        AvatarPreset("avatar-02", "Coral", "file:///android_asset/avatars/avatar-02.svg"),
-        AvatarPreset("avatar-03", "Mint", "file:///android_asset/avatars/avatar-03.svg"),
-        AvatarPreset("avatar-04", "Amber", "file:///android_asset/avatars/avatar-04.svg"),
-        AvatarPreset("avatar-05", "Lavender", "file:///android_asset/avatars/avatar-05.svg"),
-        AvatarPreset("avatar-06", "Rose", "file:///android_asset/avatars/avatar-06.svg")
+        AvatarPreset("avatar-01", "Atlas", "file:///android_asset/avatars/avatar-01.svg"),
+        AvatarPreset("avatar-02", "Blaze", "file:///android_asset/avatars/avatar-02.svg"),
+        AvatarPreset("avatar-03", "Bear", "file:///android_asset/avatars/avatar-03.svg"),
+        AvatarPreset("avatar-04", "Flash", "file:///android_asset/avatars/avatar-04.svg"),
+        AvatarPreset("avatar-05", "Nova", "file:///android_asset/avatars/avatar-05.svg"),
+        AvatarPreset("avatar-06", "Rex", "file:///android_asset/avatars/avatar-06.svg"),
+        AvatarPreset("avatar-07", "Zen", "file:///android_asset/avatars/avatar-07.svg"),
+        AvatarPreset("avatar-08", "Bolt", "file:///android_asset/avatars/avatar-08.svg")
     )
+
+    fun byId(id: String?): AvatarPreset? = all.firstOrNull { it.id == id }
 }
 
 object RankTierDefaults {

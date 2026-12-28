@@ -5,11 +5,44 @@ enum class WeightUnit {
     LB
 }
 
+/** What the user mainly trains for. Drives default plans, rest time and Train layout. */
+enum class TrainingGoal(
+    val title: String,
+    val short: String,
+    val description: String,
+    val defaultRestSeconds: Int
+) {
+    BUILD_MUSCLE("Build muscle", "Muscle", "Add size with moderate reps and solid volume.", 90),
+    GET_STRONGER("Get stronger", "Strength", "Lift heavier with low reps and longer rests.", 150),
+    LOSE_FAT("Lose fat", "Lean", "Keep your muscle with short rests, plus cardio.", 45),
+    STAY_FIT("Stay fit", "Endurance", "Higher reps and cardio for all-round fitness.", 45);
+
+    companion object {
+        val DEFAULT = BUILD_MUSCLE
+        fun fromName(name: String?): TrainingGoal? = entries.firstOrNull { it.name == name }
+    }
+}
+
+/** How long the user has trained. Adjusts how many sets plans suggest. */
+enum class ExperienceLevel(val title: String, val short: String, val description: String) {
+    NEW("New to lifting", "New", "Less than 6 months, or coming back after a long break"),
+    SOME("Some experience", "Some", "Training on and off for 6 months to 2 years"),
+    EXPERIENCED("Experienced", "Experienced", "2+ years of steady training");
+
+    companion object {
+        val DEFAULT = SOME
+        fun fromName(name: String?): ExperienceLevel? = entries.firstOrNull { it.name == name }
+    }
+}
+
 data class Profile(
     val nickname: String,
     val avatarId: String,
     val unit: WeightUnit,
     val defaultRestSeconds: Int = 90,
     val weeklyGoal: Int = 3,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    /** Null for profiles created before goals existed: the user hasn't chosen yet. */
+    val trainingGoal: TrainingGoal? = null,
+    val experience: ExperienceLevel? = null
 )

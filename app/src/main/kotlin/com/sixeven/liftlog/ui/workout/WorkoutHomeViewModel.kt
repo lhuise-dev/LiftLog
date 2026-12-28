@@ -4,15 +4,26 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sixeven.liftlog.data.model.AvatarPreset
+import com.sixeven.liftlog.data.model.Exercise
 import com.sixeven.liftlog.data.model.Profile
 import com.sixeven.liftlog.data.model.Routine
+import com.sixeven.liftlog.data.model.WorkoutSession
 import com.sixeven.liftlog.data.repository.AvatarRepository
+import com.sixeven.liftlog.data.repository.CatalogRepository
+import com.sixeven.liftlog.data.repository.ExerciseMedia
+import com.sixeven.liftlog.data.repository.ExerciseRepository
 import com.sixeven.liftlog.data.repository.ProfileRepository
 import com.sixeven.liftlog.data.repository.ProgressRepository
 import com.sixeven.liftlog.data.repository.RoutineRepository
 import com.sixeven.liftlog.data.repository.WorkoutRepository
+import com.sixeven.liftlog.domain.catalog.BodyPart
 import com.sixeven.liftlog.domain.points.RankProgress
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.DayOfWeek
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.temporal.TemporalAdjusters
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,6 +33,12 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+data class BodyPartCard(
+    val part: BodyPart,
+    val exerciseCount: Int,
+    val coverImage: String?
+)
 
 private data class WorkoutHomeInputs(
     val profile: Profile?,
@@ -38,6 +55,11 @@ data class WorkoutHomeUiState(
     val rankProgress: RankProgress? = null,
     val activeWorkoutId: String? = null,
     val pendingWorkoutId: String? = null,
+    val bodyParts: List<BodyPartCard> = BodyPart.entries.map { BodyPartCard(it, 0, null) },
+    val totalExercises: Int = 0,
+    val weekWorkouts: Int = 0,
+    val catalogLoading: Boolean = false,
+    val catalogError: String? = null,
     val isLoading: Boolean = true,
     val error: String? = null
 )
@@ -48,7 +70,10 @@ class WorkoutHomeViewModel @Inject constructor(
     private val routineRepository: RoutineRepository,
     private val workoutRepository: WorkoutRepository,
     avatarRepository: AvatarRepository,
-    progressRepository: ProgressRepository
+    progressRepository: ProgressRepository,
+    exerciseRepository: ExerciseRepository,
+    private val catalogRepository: CatalogRepository,
+    private val media: ExerciseMedia
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(WorkoutHomeUiState())
     val uiState: StateFlow<WorkoutHomeUiState> = _uiState.asStateFlow()
@@ -66,8 +91,8 @@ class WorkoutHomeViewModel @Inject constructor(
                 _uiState.update {
                     it.copy(
                         profile = profile,
-                        avatarImageSource = it.avatarPresets.firstOrNull {
-                            it.id == profile?.avatarId
+                        avatarImageSource = it.avatarPresets.firstOrNull { preset ->
+                            preset.id == profile?.avatarId
                         }?.imageSource,
                         routines = routines,
                         activeWorkoutId = activeWorkoutId,
@@ -76,20 +101,33 @@ class WorkoutHomeViewModel @Inject constructor(
                     )
                 }
             }
-            viewModelScope.launch {
-                avatarRepository.presets.collect { presets ->
-                    _uiState.update { state ->
-                        state.copy(
-                            avatarPresets = presets,
-                            avatarImageSource = presets.firstOrNull {
-                                it.id == state.profile?.avatarId
-                            }?.imageSource
-                        )
-                    }
+        }
+        // Collected separately: the flow above never completes, so anything
+        // launched after its collect() would never run.
+        viewModelScope.launch {
+            avatarRepository.presets.collect { presets ->
+                _uiState.update { state ->
+                    state.copy(
+                        avatarPresets = presets,
+                        avatarImageSource = presets.firstOrNull {
+                            it.id == state.profile?.avatarId
+                        }?.imageSource
+                    )
                 }
             }
         }
+        viewModelScope.launch {
+            exerciseRepository.exercises.collect { exercises -> applyExercises(exercises) }
+        }
+        viewModelScope.launch {
+            workoutRepository.history.collect { history ->
+                _uiState.update { it.copy(weekWorkouts = countThisWeek(history)) }
+            }
+        }
+        loadCatalog(force = false)
     }
+
+    fun retryCatalog() = loadCatalog(force = true)
 
     fun startEmptyWorkout() = startWorkout()
 
@@ -109,6 +147,47 @@ class WorkoutHomeViewModel @Inject constructor(
                 Log.e("WorkoutHomeViewModel", "Could not delete routine.", exception)
                 _uiState.update { it.copy(error = "Could not delete the routine.") }
             }
+        }
+    }
+
+    private fun loadCatalog(force: Boolean) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(catalogLoading = true, catalogError = null) }
+            try {
+                if (force) catalogRepository.refresh() else catalogRepository.refreshIfCatalogEmpty()
+                _uiState.update { it.copy(catalogLoading = false) }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                Log.e("WorkoutHomeViewModel", "Could not load the exercise catalog.", exception)
+                _uiState.update {
+                    it.copy(
+                        catalogLoading = false,
+                        catalogError = "Connect to the internet once to download the exercise library."
+                    )
+                }
+            }
+        }
+    }
+
+    private fun applyExercises(exercises: List<Exercise>) {
+        val cards = BodyPart.entries.map { part ->
+            BodyPartCard(
+                part = part,
+                exerciseCount = exercises.count { it in part },
+                coverImage = part.coverExercise(exercises)?.let(media::thumbnail)
+            )
+        }
+        _uiState.update { it.copy(bodyParts = cards, totalExercises = exercises.size) }
+    }
+
+    private fun countThisWeek(history: List<WorkoutSession>): Int {
+        val zone = ZoneId.systemDefault()
+        val weekStart = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        return history.count { session ->
+            val ended = session.workout.endedAt ?: return@count false
+            session.workout.pointsEarned > 0 &&
+                !Instant.ofEpochMilli(ended).atZone(zone).toLocalDate().isBefore(weekStart)
         }
     }
 

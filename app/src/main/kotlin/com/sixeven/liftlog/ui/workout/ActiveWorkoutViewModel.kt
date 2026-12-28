@@ -40,7 +40,9 @@ data class ActiveWorkoutUiState(
     val finishComplete: Boolean = false,
     val rankUpName: String? = null,
     val discardComplete: Boolean = false,
-    val error: String? = null
+    val error: String? = null,
+    /** A short, self-clearing hint, e.g. why a set can't be checked yet. */
+    val notice: String? = null
 )
 
 @HiltViewModel
@@ -57,6 +59,7 @@ class ActiveWorkoutViewModel @Inject constructor(
     private val previousLoaded = mutableSetOf<String>()
     private val setUpdateMutex = Mutex()
     private var timerJob: Job? = null
+    private var noticeJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -159,6 +162,10 @@ class ActiveWorkoutViewModel @Inject constructor(
 
     fun completeSet(setId: String, completed: Boolean) {
         val state = _uiState.value
+        if (completed && state.restTimerRemaining != null) {
+            showNotice("You're resting. End the rest timer to log your next set.")
+            return
+        }
         if (completed) {
             val weight = state.weightDrafts[setId]?.toDoubleOrNull()
             val reps = state.repsDrafts[setId]?.toIntOrNull()
@@ -167,6 +174,8 @@ class ActiveWorkoutViewModel @Inject constructor(
                 return
             }
             val weightKg = if (state.unit == WeightUnit.LB) weight / KG_TO_LB else weight
+            // Start resting immediately so a quick second tap is already locked out.
+            startRestTimer()
             viewModelScope.launch {
                 try {
                     setUpdateMutex.withLock {
@@ -174,7 +183,6 @@ class ActiveWorkoutViewModel @Inject constructor(
                         workoutRepository.updateSetReps(setId, reps)
                         workoutRepository.setCompleted(setId, true)
                     }
-                    startRestTimer()
                 } catch (exception: CancellationException) {
                     throw exception
                 } catch (exception: Exception) {
@@ -297,6 +305,15 @@ class ActiveWorkoutViewModel @Inject constructor(
                     }
                 }
             )
+        }
+    }
+
+    private fun showNotice(message: String) {
+        noticeJob?.cancel()
+        _uiState.update { it.copy(notice = message) }
+        noticeJob = viewModelScope.launch {
+            delay(3_000)
+            _uiState.update { it.copy(notice = null) }
         }
     }
 

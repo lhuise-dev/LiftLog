@@ -8,8 +8,8 @@ import java.time.temporal.TemporalAdjusters
 import com.sixeven.liftlog.data.model.SetType
 
 object PointsCalculator {
-    private const val MIN_COMPLETED_WORKING_SETS = 3
-    private const val MIN_WORKOUT_DURATION_MS = 10 * 60 * 1_000L
+    const val MIN_COMPLETED_WORKING_SETS = 3
+    const val MIN_WORKOUT_DURATION_MS = 10 * 60 * 1_000L
     private const val DAILY_WORKOUT_LIMIT = 2
     private const val WORKOUT_COMPLETE_POINTS = 50
     private const val POINTS_PER_WORKING_SET = 2
