@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sixeven.liftlog.data.repository.CatalogRepository
 import com.sixeven.liftlog.data.repository.ProfileRepository
+import com.sixeven.liftlog.data.repository.ProgressRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -23,12 +24,22 @@ data class RootUiState(
 @HiltViewModel
 class RootViewModel @Inject constructor(
     repository: ProfileRepository,
-    catalogRepository: CatalogRepository
+    catalogRepository: CatalogRepository,
+    progressRepository: ProgressRepository
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(RootUiState())
     val uiState: StateFlow<RootUiState> = _uiState.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            try {
+                progressRepository.ensureInitialized()
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                Log.e("RootViewModel", "Could not initialize local progress.", exception)
+            }
+        }
         viewModelScope.launch {
             try {
                 catalogRepository.refreshIfCatalogEmpty()

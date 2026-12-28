@@ -31,6 +31,10 @@ interface WorkoutDao {
     @Query("SELECT * FROM workouts WHERE endedAt IS NOT NULL ORDER BY startedAt DESC")
     fun observeHistory(): Flow<List<WorkoutWithExercises>>
 
+    @Transaction
+    @Query("SELECT * FROM workouts WHERE endedAt IS NOT NULL ORDER BY endedAt, id")
+    suspend fun getFinishedWorkouts(): List<WorkoutWithExercises>
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(workout: WorkoutEntity)
 
@@ -57,6 +61,17 @@ interface WorkoutDao {
 
     @Query("SELECT * FROM logged_sets WHERE id = :id LIMIT 1")
     suspend fun getSet(id: String): SetEntity?
+
+    @Query(
+        """
+        SELECT workouts.* FROM workouts
+        JOIN workout_exercises ON workout_exercises.workoutId = workouts.id
+        JOIN logged_sets ON logged_sets.workoutExerciseId = workout_exercises.id
+        WHERE logged_sets.id = :setId
+        LIMIT 1
+        """
+    )
+    suspend fun getWorkoutForSet(setId: String): WorkoutEntity?
 
     @Query(
         "SELECT * FROM logged_sets WHERE workoutExerciseId = :exerciseId " +
@@ -96,6 +111,9 @@ interface WorkoutDao {
 
     @Query("UPDATE workouts SET notes = :notes WHERE id = :id")
     suspend fun updateNotes(id: String, notes: String)
+
+    @Query("UPDATE workouts SET pointsEarned = :points WHERE id = :id")
+    suspend fun updatePointsEarned(id: String, points: Int)
 
     @Query("DELETE FROM workouts WHERE id = :id")
     suspend fun delete(id: String)

@@ -122,6 +122,26 @@ fun WorkoutSummaryScreen(
         Text("Completed sets: $completedSets")
         Text("Volume: ${"%.1f".format(Locale.getDefault(), volumeKg)} kg")
         Text("Points earned: ${session.workout.pointsEarned}")
+        if (state.workoutAwards.isNotEmpty()) {
+            Text("Points breakdown", style = MaterialTheme.typography.titleMedium)
+            state.workoutAwards.forEach { award ->
+                Text("+${award.amount} · ${award.description}")
+            }
+        }
+        Text("Personal records", style = MaterialTheme.typography.titleMedium)
+        if (state.workoutRecords.isEmpty()) {
+            Text("No personal records set in this workout.")
+        } else {
+            state.workoutRecords.forEach { record ->
+                Text("${record.exerciseName} · ${record.type.name.replace('_', ' ')}")
+            }
+        }
+        state.rankProgress?.let { rank ->
+            Text("Current rank: ${rank.currentTier.name} · ${rank.totalPoints} points")
+            rank.nextTier?.let {
+                Text("${rank.pointsToNextTier - rank.pointsIntoCurrentTier} points to ${it.name}")
+            }
+        }
         session.exercises.forEach { exercise ->
             Text(exercise.exerciseName, style = MaterialTheme.typography.titleSmall)
             exercise.sets.filter { it.isCompleted }.forEach { set ->
@@ -183,10 +203,42 @@ fun PastWorkoutScreen(
         session.exercises.forEach { exercise ->
             Text(exercise.exerciseName, style = MaterialTheme.typography.titleMedium)
             exercise.sets.forEach { set ->
+            val draft = state.setDrafts[set.id]
+            val displayWeight = if (state.unit == com.sixeven.liftlog.data.model.WeightUnit.LB) {
+                set.weightKg * 2.2046226218
+            } else {
+                set.weightKg
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    "Set ${set.setNumber}: ${set.weightKg} kg × ${set.reps}" +
-                        if (set.isCompleted) " · completed" else ""
+                    "Set ${set.setNumber}" +
+                        if (set.isCompleted) " · completed" else " · not completed"
                 )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = draft?.weight
+                            ?: "%.1f".format(java.util.Locale.getDefault(), displayWeight),
+                        onValueChange = { viewModel.updateSetWeight(set.id, it) },
+                        label = { Text(state.unit.name) },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = draft?.reps ?: set.reps.toString(),
+                        onValueChange = { viewModel.updateSetReps(set.id, it) },
+                        label = { Text("Reps") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true
+                    )
+                    Button(
+                        onClick = { viewModel.saveSet(set.id) },
+                        enabled = draft != null && session.workout.endedAt != null &&
+                            state.savingSetId != set.id
+                    ) {
+                        Text(if (state.savingSetId == set.id) "Saving" else "Save")
+                    }
+                }
+            }
             }
         }
         OutlinedTextField(

@@ -1,5 +1,6 @@
 package com.sixeven.liftlog.ui
 
+import android.net.Uri
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,7 +34,6 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import coil3.ImageLoader
 import coil3.network.ktor3.KtorNetworkFetcherFactory
@@ -44,6 +44,8 @@ import com.sixeven.liftlog.ui.history.WorkoutHistoryScreen
 import com.sixeven.liftlog.ui.history.WorkoutSummaryScreen
 import com.sixeven.liftlog.ui.profile.CreditsScreen
 import com.sixeven.liftlog.ui.profile.ProfileScreen
+import com.sixeven.liftlog.ui.progress.ProgressScreen
+import com.sixeven.liftlog.ui.progress.RankUpScreen
 import com.sixeven.liftlog.ui.workout.ExerciseDetailScreen
 import com.sixeven.liftlog.ui.workout.ExerciseLibraryScreen
 import com.sixeven.liftlog.ui.workout.ActiveWorkoutScreen
@@ -156,7 +158,7 @@ fun LiftLogApp(modifier: Modifier = Modifier) {
                     navController.navigate("pastWorkout/$it")
                 })
             }
-            composable("progress") { PlaceholderScreen("Progress") }
+            composable("progress") { ProgressScreen() }
             composable("routineEditor/{routineId}") {
                 RoutineEditorScreen(
                     navController = navController,
@@ -166,9 +168,24 @@ fun LiftLogApp(modifier: Modifier = Modifier) {
             composable("active/{workoutId}") {
                 ActiveWorkoutScreen(
                     navController = navController,
-                    onFinish = { navController.navigate("summary/$it") },
+                    onFinish = { workoutId, rankName ->
+                        if (rankName == null) {
+                            navController.navigate("summary/$workoutId")
+                        } else {
+                            navController.navigate("rankUp/$workoutId/${Uri.encode(rankName)}")
+                        }
+                    },
                     onDiscard = { navController.popBackStack() }
                 )
+            }
+            composable("rankUp/{workoutId}/{rankName}") { entry ->
+                val workoutId = requireNotNull(entry.arguments?.getString("workoutId"))
+                val rankName = requireNotNull(entry.arguments?.getString("rankName"))
+                RankUpScreen(rankName = rankName) {
+                    navController.navigate("summary/$workoutId") {
+                        popUpTo("active/$workoutId") { inclusive = true }
+                    }
+                }
             }
             composable("summary/{workoutId}") {
                 WorkoutSummaryScreen(onDone = {

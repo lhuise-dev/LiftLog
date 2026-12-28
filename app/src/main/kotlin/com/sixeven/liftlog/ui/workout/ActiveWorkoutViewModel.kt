@@ -11,6 +11,7 @@ import com.sixeven.liftlog.data.model.WeightUnit
 import com.sixeven.liftlog.data.model.WorkoutSession
 import com.sixeven.liftlog.data.notification.RestTimerNotifier
 import com.sixeven.liftlog.data.repository.ProfileRepository
+import com.sixeven.liftlog.data.repository.ProgressRepository
 import com.sixeven.liftlog.data.repository.WorkoutRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -37,6 +38,7 @@ data class ActiveWorkoutUiState(
     val isLoading: Boolean = true,
     val isFinishing: Boolean = false,
     val finishComplete: Boolean = false,
+    val rankUpName: String? = null,
     val discardComplete: Boolean = false,
     val error: String? = null
 )
@@ -46,7 +48,8 @@ class ActiveWorkoutViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val workoutRepository: WorkoutRepository,
     profileRepository: ProfileRepository,
-    private val restTimerNotifier: RestTimerNotifier
+    private val restTimerNotifier: RestTimerNotifier,
+    private val progressRepository: ProgressRepository
 ) : ViewModel() {
     private val workoutId: String = checkNotNull(savedStateHandle["workoutId"])
     private val _uiState = MutableStateFlow(ActiveWorkoutUiState())
@@ -241,9 +244,21 @@ class ActiveWorkoutViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isFinishing = true, error = null) }
             try {
-                workoutRepository.finishWorkout(workoutId, notes)
+                val result = progressRepository.finishWorkout(workoutId, notes)
                 skipRestTimer()
-                _uiState.update { it.copy(isFinishing = false, finishComplete = true) }
+                _uiState.update {
+                    it.copy(
+                        isFinishing = false,
+                        finishComplete = true,
+                        rankUpName = if (result.rankAfter.currentTier.id !=
+                            result.rankBefore.currentTier.id
+                        ) {
+                            result.rankAfter.currentTier.name
+                        } else {
+                            null
+                        }
+                    )
+                }
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {

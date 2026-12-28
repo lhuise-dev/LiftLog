@@ -8,6 +8,9 @@ import com.sixeven.liftlog.data.local.AvatarPresetDao
 import com.sixeven.liftlog.data.local.ExerciseDao
 import com.sixeven.liftlog.data.local.LiftLogDatabase
 import com.sixeven.liftlog.data.local.ProfileDao
+import com.sixeven.liftlog.data.local.PersonalRecordDao
+import com.sixeven.liftlog.data.local.PointsLedgerDao
+import com.sixeven.liftlog.data.local.ProgressStateDao
 import com.sixeven.liftlog.data.local.RankTierDao
 import com.sixeven.liftlog.data.local.RoutineDao
 import com.sixeven.liftlog.data.local.WorkoutDao
@@ -22,8 +25,8 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object StorageModule {
     private val MIGRATION_1_2 = object : Migration(1, 2) {
-        override fun migrate(database: SupportSQLiteDatabase) {
-            database.execSQL(
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
                 """
                 CREATE TABLE IF NOT EXISTS exercises (
                     slug TEXT NOT NULL PRIMARY KEY,
@@ -41,7 +44,7 @@ object StorageModule {
                 )
                 """.trimIndent()
             )
-            database.execSQL(
+            db.execSQL(
                 """
                 CREATE TABLE IF NOT EXISTS avatar_presets (
                     id TEXT NOT NULL PRIMARY KEY,
@@ -52,7 +55,7 @@ object StorageModule {
                 )
                 """.trimIndent()
             )
-            database.execSQL(
+            db.execSQL(
                 """
                 CREATE TABLE IF NOT EXISTS rank_tiers (
                     id TEXT NOT NULL PRIMARY KEY,
@@ -141,12 +144,55 @@ object StorageModule {
         }
     }
 
+    private val MIGRATION_3_4 = object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS points_ledger (
+                    id TEXT NOT NULL PRIMARY KEY,
+                    amount INTEGER NOT NULL,
+                    reason TEXT NOT NULL,
+                    workoutId TEXT,
+                    description TEXT NOT NULL,
+                    createdAt INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_points_ledger_workoutId ON points_ledger(workoutId)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_points_ledger_createdAt ON points_ledger(createdAt)")
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS personal_records (
+                    exerciseSlug TEXT NOT NULL,
+                    exerciseName TEXT NOT NULL,
+                    type TEXT NOT NULL,
+                    value REAL NOT NULL,
+                    weightKg REAL,
+                    workoutId TEXT NOT NULL,
+                    achievedAt INTEGER NOT NULL,
+                    PRIMARY KEY(exerciseSlug, type)
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_personal_records_workoutId ON personal_records(workoutId)")
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS progress_state (
+                    `key` TEXT NOT NULL PRIMARY KEY,
+                    value TEXT NOT NULL
+                )
+                """.trimIndent()
+            )
+        }
+    }
+
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): LiftLogDatabase =
         Room.databaseBuilder(context, LiftLogDatabase::class.java, "liftlog.db")
             .addMigrations(MIGRATION_1_2)
             .addMigrations(MIGRATION_2_3)
+            .addMigrations(MIGRATION_3_4)
             .build()
 
     @Provides
@@ -167,4 +213,16 @@ object StorageModule {
 
     @Provides
     fun provideWorkoutDao(database: LiftLogDatabase): WorkoutDao = database.workoutDao()
+
+    @Provides
+    fun providePointsLedgerDao(database: LiftLogDatabase): PointsLedgerDao =
+        database.pointsLedgerDao()
+
+    @Provides
+    fun providePersonalRecordDao(database: LiftLogDatabase): PersonalRecordDao =
+        database.personalRecordDao()
+
+    @Provides
+    fun provideProgressStateDao(database: LiftLogDatabase): ProgressStateDao =
+        database.progressStateDao()
 }

@@ -9,7 +9,9 @@ import com.sixeven.liftlog.data.model.AvatarPreset
 import com.sixeven.liftlog.data.model.AvatarPresetDefaults
 import com.sixeven.liftlog.data.repository.AvatarRepository
 import com.sixeven.liftlog.data.repository.ProfileRepository
+import com.sixeven.liftlog.data.repository.ProgressRepository
 import com.sixeven.liftlog.domain.profile.NicknameValidator
+import com.sixeven.liftlog.domain.points.RankProgress
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,6 +29,7 @@ data class ProfileUiState(
     val unit: WeightUnit = WeightUnit.KG,
     val defaultRestSeconds: Int = 90,
     val weeklyGoal: Int = 3,
+    val rankProgress: RankProgress? = null,
     val isLoading: Boolean = true,
     val isSaving: Boolean = false,
     val resetComplete: Boolean = false,
@@ -36,7 +39,8 @@ data class ProfileUiState(
 @HiltViewModel
 class ProfileViewModel @Inject constructor(
     private val repository: ProfileRepository,
-    avatarRepository: AvatarRepository
+    avatarRepository: AvatarRepository,
+    private val progressRepository: ProgressRepository
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ProfileUiState())
     val uiState: StateFlow<ProfileUiState> = _uiState.asStateFlow()
@@ -70,6 +74,11 @@ class ProfileViewModel @Inject constructor(
                                 preset.id == it.avatarId
                             }?.id ?: presets.first().id
                         )
+                        }
+                }
+                viewModelScope.launch {
+                        progressRepository.rankProgress.collect { progress ->
+                            _uiState.update { it.copy(rankProgress = progress) }
                         }
                 }
             }
@@ -109,6 +118,7 @@ class ProfileViewModel @Inject constructor(
 
         viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true, error = null) }
+            var profileSaved = false
             try {
                 val existing = repository.profile.firstOrNull()
                     ?: throw IllegalStateException("Profile is not available.")
@@ -122,13 +132,24 @@ class ProfileViewModel @Inject constructor(
                         createdAt = existing.createdAt
                     )
                 )
+                profileSaved = true
+                if (existing.weeklyGoal != current.weeklyGoal) {
+                    progressRepository.recalculateAllPointsAndRecords()
+                }
                 _uiState.update { it.copy(isSaving = false) }
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
                 Log.e("ProfileViewModel", "Could not save profile settings.", exception)
                 _uiState.update {
-                    it.copy(isSaving = false, error = "Could not save settings. Please try again.")
+                    it.copy(
+                        isSaving = false,
+                        error = if (profileSaved) {
+                            "Settings were saved, but progress could not be recalculated."
+                        } else {
+                            "Could not save settings. Please try again."
+                        }
+                    )
                 }
             }
         }

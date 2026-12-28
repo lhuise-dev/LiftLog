@@ -77,7 +77,11 @@ fun WorkoutHomeScreen(
                     text = state.profile?.nickname.orEmpty(),
                     style = MaterialTheme.typography.titleLarge
                 )
-                Text("Rookie", style = MaterialTheme.typography.labelLarge)
+                Text(
+                    "${state.rankProgress?.currentTier?.name ?: "Rookie"} · " +
+                        "${state.rankProgress?.totalPoints ?: 0} points",
+                    style = MaterialTheme.typography.labelLarge
+                )
             }
         }
 

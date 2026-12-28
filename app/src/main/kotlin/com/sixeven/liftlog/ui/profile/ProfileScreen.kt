@@ -84,6 +84,12 @@ fun ProfileScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text("Profile & settings", style = MaterialTheme.typography.headlineMedium)
+        state.rankProgress?.let { progress ->
+            Text(
+                "${progress.currentTier.name} · ${progress.totalPoints} points",
+                style = MaterialTheme.typography.titleLarge
+            )
+        }
         OutlinedTextField(
             value = state.nickname,
             onValueChange = viewModel::updateNickname,

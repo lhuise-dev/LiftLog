@@ -11,6 +11,9 @@ interface RankTierDao {
     @Query("SELECT * FROM rank_tiers ORDER BY sortOrder")
     fun observeAll(): Flow<List<RankTierEntity>>
 
+    @Query("SELECT * FROM rank_tiers ORDER BY sortOrder")
+    suspend fun getAll(): List<RankTierEntity>
+
     @Query("SELECT COUNT(*) FROM rank_tiers")
     suspend fun count(): Int
 

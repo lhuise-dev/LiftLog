@@ -8,8 +8,10 @@ import com.sixeven.liftlog.data.model.Profile
 import com.sixeven.liftlog.data.model.Routine
 import com.sixeven.liftlog.data.repository.AvatarRepository
 import com.sixeven.liftlog.data.repository.ProfileRepository
+import com.sixeven.liftlog.data.repository.ProgressRepository
 import com.sixeven.liftlog.data.repository.RoutineRepository
 import com.sixeven.liftlog.data.repository.WorkoutRepository
+import com.sixeven.liftlog.domain.points.RankProgress
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -21,11 +23,19 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+private data class WorkoutHomeInputs(
+    val profile: Profile?,
+    val routines: List<Routine>,
+    val activeWorkoutId: String?,
+    val rankProgress: RankProgress
+)
+
 data class WorkoutHomeUiState(
     val profile: Profile? = null,
     val avatarPresets: List<AvatarPreset> = emptyList(),
     val avatarImageSource: String? = null,
     val routines: List<Routine> = emptyList(),
+    val rankProgress: RankProgress? = null,
     val activeWorkoutId: String? = null,
     val pendingWorkoutId: String? = null,
     val isLoading: Boolean = true,
@@ -37,7 +47,8 @@ class WorkoutHomeViewModel @Inject constructor(
     profileRepository: ProfileRepository,
     private val routineRepository: RoutineRepository,
     private val workoutRepository: WorkoutRepository,
-    avatarRepository: AvatarRepository
+    avatarRepository: AvatarRepository,
+    progressRepository: ProgressRepository
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(WorkoutHomeUiState())
     val uiState: StateFlow<WorkoutHomeUiState> = _uiState.asStateFlow()
@@ -47,10 +58,11 @@ class WorkoutHomeViewModel @Inject constructor(
             combine(
                 profileRepository.profile,
                 routineRepository.routines,
-                workoutRepository.activeWorkoutId
-            ) { profile, routines, activeWorkoutId ->
-                Triple(profile, routines, activeWorkoutId)
-            }.collect { (profile, routines, activeWorkoutId) ->
+                workoutRepository.activeWorkoutId,
+                progressRepository.rankProgress
+            ) { profile, routines, activeWorkoutId, rankProgress ->
+                WorkoutHomeInputs(profile, routines, activeWorkoutId, rankProgress)
+            }.collect { (profile, routines, activeWorkoutId, rankProgress) ->
                 _uiState.update {
                     it.copy(
                         profile = profile,
@@ -59,6 +71,7 @@ class WorkoutHomeViewModel @Inject constructor(
                         }?.imageSource,
                         routines = routines,
                         activeWorkoutId = activeWorkoutId,
+                        rankProgress = rankProgress,
                         isLoading = false
                     )
                 }

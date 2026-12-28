@@ -50,7 +50,7 @@ import java.util.concurrent.TimeUnit
 @Composable
 fun ActiveWorkoutScreen(
     navController: NavHostController,
-    onFinish: (String) -> Unit,
+    onFinish: (String, String?) -> Unit,
     onDiscard: () -> Unit,
     viewModel: ActiveWorkoutViewModel = hiltViewModel()
 ) {
@@ -84,7 +84,7 @@ fun ActiveWorkoutScreen(
     LaunchedEffect(state.finishComplete) {
         if (state.finishComplete) {
             val workoutId = state.session?.workout?.id ?: return@LaunchedEffect
-            onFinish(workoutId)
+            onFinish(workoutId, state.rankUpName)
         }
     }
     LaunchedEffect(state.discardComplete) {
