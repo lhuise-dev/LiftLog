@@ -179,19 +179,17 @@ class ProfileViewModel @Inject constructor(
                 val existing = repository.profile.firstOrNull()
                     ?: throw IllegalStateException("Profile is not available.")
                 repository.saveProfile(
-                    Profile(
+                    // Copy so fields edited elsewhere (body, food targets) are kept.
+                    existing.copy(
                         nickname = nickname,
                         avatarId = current.avatarId,
                         unit = current.unit,
                         defaultRestSeconds = current.defaultRestSeconds,
                         weeklyGoal = current.weeklyGoal,
-                        createdAt = existing.createdAt,
                         trainingGoal = current.goal ?: existing.trainingGoal,
                         experience = current.experience ?: existing.experience,
-                        heightCm = existing.heightCm,
                         birthYear = body.birthYear,
-                        sex = current.sex,
-                        goalWeightKg = existing.goalWeightKg
+                        sex = current.sex
                     )
                 )
                 profileSaved = true

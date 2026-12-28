@@ -96,6 +96,7 @@ fun WorkoutHomeScreen(
     onCreateRoutine: () -> Unit,
     onBrowseExercises: () -> Unit,
     onSetGoal: () -> Unit,
+    onOpenFood: () -> Unit = {},
     viewModel: WorkoutHomeViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -141,6 +142,7 @@ fun WorkoutHomeScreen(
         Spacer(Modifier.height(4.dp))
         HomeHeader(state)
         Box(Modifier.coachTarget("home_weekly")) { WeeklyCard(state) }
+        com.sixeven.liftlog.ui.food.TodayStrip(onOpenFood = onOpenFood)
 
         state.activeWorkoutId?.let { id ->
             ResumeBanner(onClick = { onOpenWorkout(id) })
@@ -702,7 +704,7 @@ private val HomeTour = CoachTour(
         CoachStep(
             "nav",
             "Everything else",
-            "History keeps past workouts, Progress tracks points, PRs and ranks, and Profile holds your settings."
+            "Food tracks your meals with tips for your goal, Progress has your strength, body and workout history, and Profile holds your settings."
         )
     )
 )

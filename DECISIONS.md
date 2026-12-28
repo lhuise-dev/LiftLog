@@ -86,3 +86,22 @@
   testers entered a height and left Profile without pressing Save. Heights
   and waists can be typed in cm or feet/inches (stored metric; the choice is
   kept in DataStore). Waists outside 50–200 cm are rejected as typos.
+- Food tracking (Room v7, migration 6→7): a `food_log` table stores each
+  entry with its nutrition copied in, so later changes to a food's data never
+  rewrite past days. The profile gains activity level, a coach calorie
+  adjustment (limited to ±500) and the last check-in day.
+- Targets use Mifflin-St Jeor × activity factor. The direction comes from the
+  goal weight (±1 kg), otherwise from the training goal. Loss is the smaller
+  of 20% of maintenance or 0.75% of body weight a week. Gain is the smaller of
+  10% or 400 kcal. Protein is 1.6–2.2 g/kg of weight, capped at the weight
+  for BMI 25 so it isn't inflated by body fat. Fat is 25% of calories, and
+  carbs are the rest. No targets under 18, calorie floors by sex, and no
+  deficit when underweight. A "not medical advice" note is always shown.
+- The coach is rule-based, not an AI chat (user's choice). Tips pick foods
+  from the built-in list by goal: filling, high-protein foods for loss and
+  calorie-dense foods for gain. The weekly check-in compares the weight trend
+  across about 7 days and only proposes a change, which the user must accept.
+- Food data: built-in list for common Filipino and gym foods (works offline),
+  plus Open Food Facts for packaged foods and barcodes. Requests send only the
+  search text or barcode, with a generic User-Agent and no personal data.
+  Barcodes use Google's code scanner, so LiftLog needs no camera permission.

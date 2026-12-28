@@ -35,6 +35,18 @@ enum class ExperienceLevel(val title: String, val short: String, val description
     }
 }
 
+/** How much the user moves outside of lifting; multiplies resting calories. */
+enum class ActivityLevel(val title: String, val description: String, val factor: Double) {
+    SEDENTARY("Mostly sitting", "Desk job or studying, little walking", 1.2),
+    LIGHT("Lightly active", "On your feet part of the day, training 1–3 days", 1.375),
+    ACTIVE("Active", "Training 3–5 days a week plus daily walking", 1.55),
+    VERY_ACTIVE("Very active", "Physical job, or hard training most days", 1.725);
+
+    companion object {
+        fun fromName(name: String?): ActivityLevel? = entries.firstOrNull { it.name == name }
+    }
+}
+
 /** Used only to estimate calorie needs; never shown to others. */
 enum class Sex(val title: String) {
     FEMALE("Female"),
@@ -58,6 +70,11 @@ data class Profile(
     val experience: ExperienceLevel? = null,
     /** Body details; all optional and kept on this device. */
     val heightCm: Double? = null,
+    val activityLevel: ActivityLevel? = null,
+    /** Calories added or removed by weekly check-ins. */
+    val calorieAdjustment: Int = 0,
+    /** Epoch day of the last weekly check-in the user answered. */
+    val lastCheckInDay: Long? = null,
     val birthYear: Int? = null,
     val sex: Sex? = null,
     val goalWeightKg: Double? = null

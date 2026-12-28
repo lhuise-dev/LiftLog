@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -54,7 +53,6 @@ import com.sixeven.liftlog.ui.bodypart.BodyPartScreen
 import com.sixeven.liftlog.ui.components.LoadingState
 import com.sixeven.liftlog.ui.components.LocalImageLoader
 import com.sixeven.liftlog.ui.history.PastWorkoutScreen
-import com.sixeven.liftlog.ui.history.WorkoutHistoryScreen
 import com.sixeven.liftlog.ui.history.WorkoutSummaryScreen
 import com.sixeven.liftlog.ui.onboarding.OnboardingScreen
 import com.sixeven.liftlog.ui.profile.CreditsScreen
@@ -70,12 +68,15 @@ import com.sixeven.liftlog.ui.workout.ExerciseDetailScreen
 import com.sixeven.liftlog.ui.workout.ExerciseLibraryScreen
 import com.sixeven.liftlog.ui.workout.RoutineEditorScreen
 import com.sixeven.liftlog.ui.workout.WorkoutHomeScreen
+import com.sixeven.liftlog.ui.food.AddFoodScreen
+import com.sixeven.liftlog.ui.food.FoodScreen
+import androidx.compose.material.icons.filled.Restaurant
 
 private data class AppTab(val route: String, val label: String, val icon: ImageVector)
 
 private val tabs = listOf(
     AppTab("workout", "Train", Icons.Filled.FitnessCenter),
-    AppTab("history", "History", Icons.Filled.History),
+    AppTab("food", "Food", Icons.Filled.Restaurant),
     AppTab("progress", "Progress", Icons.AutoMirrored.Filled.ShowChart),
     AppTab("profile", "Profile", Icons.Filled.Person)
 )
@@ -206,6 +207,13 @@ fun LiftLogApp(modifier: Modifier = Modifier) {
                                 launchSingleTop = true
                                 restoreState = true
                             }
+                        },
+                        onOpenFood = {
+                            navController.navigate("food") {
+                                popUpTo("workout") { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
                         }
                     )
                 }
@@ -215,11 +223,14 @@ fun LiftLogApp(modifier: Modifier = Modifier) {
                         onOpenExercise = { navController.navigate("exercise/$it") }
                     )
                 }
-                composable("history") {
-                    WorkoutHistoryScreen(onOpenWorkout = { navController.navigate("pastWorkout/$it") })
+                composable("food") {
+                    FoodScreen(onAddFood = { meal, day -> navController.navigate("food/add/${meal.name}/$day") })
+                }
+                composable("food/add/{meal}/{day}") {
+                    AddFoodScreen(onBack = { navController.popBackStack() })
                 }
                 composable("progress") {
-                    ProgressScreen()
+                    ProgressScreen(onOpenWorkout = { navController.navigate("pastWorkout/$it") })
                 }
                 composable("routineEditor/{routineId}") {
                     RoutineEditorScreen(

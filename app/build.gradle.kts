@@ -103,6 +103,7 @@ dependencies {
     implementation(libs.vico.views)
     implementation(libs.hilt.android)
     implementation(libs.hilt.navigation.compose)
+    implementation(libs.play.services.code.scanner)
 
     ksp(libs.androidx.room.compiler)
     ksp(libs.hilt.compiler)

@@ -78,12 +78,13 @@ private const val KG_TO_LB = 2.2046226218
 @Composable
 fun WorkoutHistoryScreen(
     onOpenWorkout: (String) -> Unit,
+    embedded: Boolean = false,
     viewModel: WorkoutHistoryViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Text(
+    Column(if (embedded) Modifier.fillMaxSize() else Modifier.fillMaxSize().statusBarsPadding()) {
+        if (!embedded) Text(
             "History",
             style = MaterialTheme.typography.headlineMedium,
             modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 4.dp)

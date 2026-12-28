@@ -86,6 +86,7 @@ import com.sixeven.liftlog.ui.components.PrimaryButton
 import com.sixeven.liftlog.ui.components.SectionTitle
 import com.sixeven.liftlog.ui.components.SecondaryButton
 import com.sixeven.liftlog.ui.components.SegmentedTabs
+import com.sixeven.liftlog.ui.history.WorkoutHistoryScreen
 import com.sixeven.liftlog.ui.components.TrendChart
 import com.sixeven.liftlog.ui.components.formatWeight
 import com.sixeven.liftlog.ui.components.color
@@ -100,7 +101,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
 
-private val ProgressTabs = listOf("Overview", "Strength", "Body")
+private val ProgressTabs = listOf("Overview", "Strength", "Body", "History")
 
 /** Accent for everything about the body: weight, BMI and waist. */
 private val BodyAccent = LiftColors.Aqua
@@ -108,6 +109,7 @@ private val BodyAccent = LiftColors.Aqua
 @Composable
 fun ProgressScreen(
     initialTab: Int = 0,
+    onOpenWorkout: (String) -> Unit = {},
     viewModel: ProgressViewModel = hiltViewModel()
 ) {
     val state = viewModel.uiState.collectAsStateWithLifecycle().value
@@ -119,13 +121,21 @@ fun ProgressScreen(
     var showMeasurements by rememberSaveable { mutableStateOf(false) }
     var showGoal by rememberSaveable { mutableStateOf(false) }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().statusBarsPadding(),
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    Column(
+        Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("Progress", style = MaterialTheme.typography.headlineMedium)
+        SegmentedTabs(ProgressTabs, tab, { tab = it })
+    }
+    if (tab == 3) {
+        WorkoutHistoryScreen(onOpenWorkout = onOpenWorkout, embedded = true)
+    } else LazyColumn(
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item { Text("Progress", style = MaterialTheme.typography.headlineMedium) }
-        item { SegmentedTabs(ProgressTabs, tab, { tab = it }) }
         when (tab) {
             0 -> overviewTab(state)
             1 -> strengthTab(state)
@@ -136,6 +146,7 @@ fun ProgressScreen(
                 onDelete = viewModel::deleteMeasurement
             )
         }
+    }
     }
 
     if (showMeasurements) BodyMeasurementsSheet(onDismiss = { showMeasurements = false })

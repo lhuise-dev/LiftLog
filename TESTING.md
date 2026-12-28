@@ -66,6 +66,36 @@ Run the automated checks before manual testing:
 - Summary: records group per exercise with values; a first-time exercise
   shows "Starting numbers" instead of personal records.
 
+## Food tracking and coach
+
+- Upgrade from the previous build: profile, workouts, weigh-ins and points
+  are kept (database v6 → v7, adds the `food_log` table and three profile
+  columns).
+- Tabs are Train · Food · Progress · Profile. Workout history is now the
+  fourth tab inside Progress.
+- Train shows a "Today's food" strip (kcal left, protein to go, small ring)
+  that opens Food. Without targets it asks to set them up.
+- Food → Set up targets: pick how active you are, enter age and optional
+  sex; height/weight and goal weight open the same sheets as Profile.
+  Example: male, 28, 170 cm, 70 kg, goal 65 kg, Active → 2,020 kcal,
+  140 g protein, 241 g carbs, 55 g fat.
+- Safety: under 18 shows no calorie target. Targets never go below
+  1,200 (female) / 1,500 (male) / 1,350 kcal. A deficit is refused when the
+  BMI is under 18.5. Weight loss is capped at about 0.75% of body weight a
+  week.
+- Four meal cards with +. Add food: search LiftLog's ~70 common foods
+  (Filipino staples included), Recent, "Search packaged foods" (Open Food
+  Facts, needs internet), Scan barcode (Google code scanner), Quick add
+  (kcal and optional macros). Pick servings (±0.5) and meal before adding.
+- Tap a logged food to change servings or meal, or Remove it.
+- Coach tips show for today only: a first-meal tip, protein left, calories
+  left late in the day, over target, or on track. Each tip lists foods that
+  fit; tapping one logs 1 serving to the meal for the current time.
+- Weekly check-in appears once a week with at least 1 week of weigh-ins and
+  food logging. It suggests ±100–150 kcal; nothing changes until you tap the
+  button. "Undo check-in changes" in Targets resets it.
+- Day arrows browse past days; Next is disabled on today.
+
 ## Train flow: body part → preview → workout
 
 - On Train, verify the eight focus cards (Chest, Back, Shoulders, Arms, Legs,

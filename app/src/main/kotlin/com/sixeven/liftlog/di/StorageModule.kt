@@ -6,6 +6,7 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.sixeven.liftlog.data.local.AvatarPresetDao
 import com.sixeven.liftlog.data.local.BodyMetricDao
+import com.sixeven.liftlog.data.local.FoodLogDao
 import com.sixeven.liftlog.data.local.ExerciseDao
 import com.sixeven.liftlog.data.local.LiftLogDatabase
 import com.sixeven.liftlog.data.local.ProfileDao
@@ -216,6 +217,35 @@ object StorageModule {
         }
     }
 
+    private val MIGRATION_6_7 = object : Migration(6, 7) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE profile ADD COLUMN activityLevel TEXT")
+            db.execSQL("ALTER TABLE profile ADD COLUMN calorieAdjustment INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE profile ADD COLUMN lastCheckInDay INTEGER")
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS food_log (
+                    id TEXT NOT NULL PRIMARY KEY,
+                    epochDay INTEGER NOT NULL,
+                    meal TEXT NOT NULL,
+                    foodKey TEXT NOT NULL,
+                    name TEXT NOT NULL,
+                    brand TEXT,
+                    servingLabel TEXT NOT NULL,
+                    servings REAL NOT NULL,
+                    kcal REAL NOT NULL,
+                    proteinG REAL NOT NULL,
+                    carbsG REAL NOT NULL,
+                    fatG REAL NOT NULL,
+                    loggedAt INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_food_log_epochDay ON food_log(epochDay)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_food_log_foodKey ON food_log(foodKey)")
+        }
+    }
+
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): LiftLogDatabase =
@@ -225,7 +255,11 @@ object StorageModule {
             .addMigrations(MIGRATION_3_4)
             .addMigrations(MIGRATION_4_5)
             .addMigrations(MIGRATION_5_6)
+            .addMigrations(MIGRATION_6_7)
             .build()
+
+    @Provides
+    fun provideFoodLogDao(database: LiftLogDatabase): FoodLogDao = database.foodLogDao()
 
     @Provides
     fun provideProfileDao(database: LiftLogDatabase): ProfileDao = database.profileDao()

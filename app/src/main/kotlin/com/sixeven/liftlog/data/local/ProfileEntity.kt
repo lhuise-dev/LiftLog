@@ -1,6 +1,8 @@
 package com.sixeven.liftlog.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
+import com.sixeven.liftlog.data.model.ActivityLevel
 import androidx.room.PrimaryKey
 import com.sixeven.liftlog.data.model.ExperienceLevel
 import com.sixeven.liftlog.data.model.Profile
@@ -22,7 +24,10 @@ data class ProfileEntity(
     val heightCm: Double? = null,
     val birthYear: Int? = null,
     val sex: String? = null,
-    val goalWeightKg: Double? = null
+    val goalWeightKg: Double? = null,
+    val activityLevel: String? = null,
+    @ColumnInfo(defaultValue = "0") val calorieAdjustment: Int = 0,
+    val lastCheckInDay: Long? = null
 ) {
     fun toModel() = Profile(
         nickname = nickname,
@@ -36,7 +41,10 @@ data class ProfileEntity(
         heightCm = heightCm,
         birthYear = birthYear,
         sex = Sex.fromName(sex),
-        goalWeightKg = goalWeightKg
+        goalWeightKg = goalWeightKg,
+        activityLevel = ActivityLevel.fromName(activityLevel),
+        calorieAdjustment = calorieAdjustment,
+        lastCheckInDay = lastCheckInDay
     )
 
     companion object {
@@ -54,7 +62,10 @@ data class ProfileEntity(
             heightCm = profile.heightCm,
             birthYear = profile.birthYear,
             sex = profile.sex?.name,
-            goalWeightKg = profile.goalWeightKg
+            goalWeightKg = profile.goalWeightKg,
+            activityLevel = profile.activityLevel?.name,
+            calorieAdjustment = profile.calorieAdjustment,
+            lastCheckInDay = profile.lastCheckInDay
         )
     }
 }
