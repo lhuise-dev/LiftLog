@@ -7,7 +7,6 @@ import com.sixeven.liftlog.data.model.Profile
 import com.sixeven.liftlog.data.model.AvatarPreset
 import com.sixeven.liftlog.data.model.AvatarPresetDefaults
 import com.sixeven.liftlog.data.model.ExperienceLevel
-import com.sixeven.liftlog.data.model.Sex
 import com.sixeven.liftlog.data.repository.BodyRepository
 import com.sixeven.liftlog.domain.body.BodyInput
 import com.sixeven.liftlog.data.model.TrainingGoal
@@ -34,8 +33,6 @@ data class OnboardingUiState(
     val height: String = "",
     val weight: String = "",
     val goalWeight: String = "",
-    val birthYear: String = "",
-    val sex: Sex? = null,
     val error: String? = null,
     val isSaving: Boolean = false,
     val isComplete: Boolean = false
@@ -91,11 +88,27 @@ class OnboardingViewModel @Inject constructor(
     fun updateHeight(value: String) = _uiState.update { it.copy(height = value, error = null) }
     fun updateWeight(value: String) = _uiState.update { it.copy(weight = value, error = null) }
     fun updateGoalWeight(value: String) = _uiState.update { it.copy(goalWeight = value, error = null) }
-    fun updateBirthYear(value: String) = _uiState.update { it.copy(birthYear = value, error = null) }
-    fun selectSex(sex: Sex) = _uiState.update { it.copy(sex = sex) }
+    /** Checks height and weight before moving on; shows an error and returns false if invalid. */
+    fun validateBodySize(): Boolean {
+        val current = _uiState.value
+        val error = BodyInput.parse(current.height, current.weight, "", "", current.unit).error
+        _uiState.update { it.copy(error = error) }
+        return error == null
+    }
 
-    /** Saves the profile; with [includeBody] false the optional body step is skipped. */
-    fun saveProfile(includeBody: Boolean = true) {
+    fun skipBodySize() = _uiState.update { it.copy(height = "", weight = "", error = null) }
+
+    fun skipGoalWeight() {
+        _uiState.update { it.copy(goalWeight = "", error = null) }
+        saveProfile()
+    }
+
+    /** Current weight in kg, if typed, for the goal-weight step's hints. */
+    fun currentWeightKg(): Double? = _uiState.value.let { BodyInput.parse("", it.weight, "", "", it.unit).weightKg }
+
+    fun heightCm(): Double? = _uiState.value.let { BodyInput.parse(it.height, "", "", "", it.unit).heightCm }
+
+    fun saveProfile() {
         val current = _uiState.value
         val nickname = NicknameValidator.normalize(current.nickname)
         if (nickname == null) {
@@ -104,11 +117,7 @@ class OnboardingViewModel @Inject constructor(
             }
             return
         }
-        val body = if (includeBody) {
-            BodyInput.parse(current.height, current.weight, current.goalWeight, current.birthYear, current.unit)
-        } else {
-            com.sixeven.liftlog.domain.body.BodyInputResult()
-        }
+        val body = BodyInput.parse(current.height, current.weight, current.goalWeight, "", current.unit)
         if (body.error != null) {
             _uiState.update { it.copy(error = body.error) }
             return
@@ -127,8 +136,6 @@ class OnboardingViewModel @Inject constructor(
                         trainingGoal = current.goal,
                         experience = current.experience,
                         heightCm = body.heightCm,
-                        birthYear = body.birthYear,
-                        sex = if (includeBody) current.sex else null,
                         goalWeightKg = body.goalWeightKg
                     )
                 )

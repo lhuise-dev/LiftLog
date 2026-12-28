@@ -55,7 +55,7 @@ class BodyMetricsTest {
 
     @Test
     fun bodyInputValidatesAndConverts() {
-        val ok = BodyInput.parse("170", "150", "140", "1998", WeightUnit.LB, LocalDate.of(2026, 1, 1))
+        val ok = BodyInput.parse("170", "150", "140", "28", WeightUnit.LB, LocalDate.of(2026, 1, 1))
         assertNull(ok.error)
         assertEquals(68.0, checkNotNull(ok.weightKg), 0.1)
         assertEquals(1998, ok.birthYear)
@@ -63,7 +63,8 @@ class BodyMetricsTest {
         assertNull(blank.error)
         assertNull(blank.heightCm)
         assertNotNull(BodyInput.parse("17", "", "", "", WeightUnit.KG).error)
-        assertNotNull(BodyInput.parse("", "", "", "2024", WeightUnit.KG, LocalDate.of(2026, 1, 1)).error)
+        assertNotNull(BodyInput.parse("", "", "", "4", WeightUnit.KG, LocalDate.of(2026, 1, 1)).error)
+        assertEquals("28", BodyInput.ageText(1998, LocalDate.of(2026, 1, 1)))
         assertTrue(BodyInput.feetAndInches(170.0) == "5 ft 7 in")
     }
 }

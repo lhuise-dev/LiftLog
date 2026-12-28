@@ -58,7 +58,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sixeven.liftlog.data.model.WeightUnit
 import com.sixeven.liftlog.ui.components.AvatarImage
 import com.sixeven.liftlog.ui.components.AvatarPicker
-import com.sixeven.liftlog.ui.components.BodyFields
+import com.sixeven.liftlog.ui.components.BodySizeFields
+import com.sixeven.liftlog.ui.components.CalorieDetailsFields
+import com.sixeven.liftlog.ui.components.GoalWeightField
 import com.sixeven.liftlog.ui.components.LiftCard
 import com.sixeven.liftlog.ui.components.LiftTopBar
 import com.sixeven.liftlog.ui.components.LoadingState
@@ -207,18 +209,33 @@ fun ProfileScreen(
             }
         }
 
-        SectionTitle("Body", subtitle = "For BMI, your goal weight and food targets")
+        SectionTitle("Goal weight", subtitle = "What you're working toward")
         LiftCard {
-            BodyFields(
+            GoalWeightField(
+                unit = state.unit,
+                goalWeight = state.goalWeight,
+                onGoalWeight = viewModel::updateGoalWeight,
+                currentKg = state.weight.replace(',', '.').toDoubleOrNull()?.let {
+                    if (state.unit == WeightUnit.LB) it / com.sixeven.liftlog.domain.strength.KG_TO_LB else it
+                } ?: state.latestWeightKg,
+                heightCm = state.height.replace(',', '.').toDoubleOrNull()?.takeIf { it in 100.0..250.0 }
+            )
+        }
+
+        SectionTitle("Your body", subtitle = "For your BMI and progress")
+        LiftCard {
+            BodySizeFields(
                 unit = state.unit,
                 height = state.height,
                 onHeight = viewModel::updateHeight,
-                goalWeight = state.goalWeight,
-                onGoalWeight = viewModel::updateGoalWeight,
-                birthYear = state.birthYear,
-                onBirthYear = viewModel::updateBirthYear,
-                sex = state.sex,
-                onSex = viewModel::selectSex
+                weight = state.weight,
+                onWeight = viewModel::updateWeight
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Changing your weight here logs today's weigh-in.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
 
@@ -287,6 +304,16 @@ fun ProfileScreen(
                     range = 1..14
                 )
             }
+        }
+
+        SectionTitle("Calorie estimates", subtitle = "Only used to work out how much you need to eat")
+        LiftCard {
+            CalorieDetailsFields(
+                age = state.age,
+                onAge = viewModel::updateAge,
+                sex = state.sex,
+                onSex = viewModel::selectSex
+            )
         }
 
         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }

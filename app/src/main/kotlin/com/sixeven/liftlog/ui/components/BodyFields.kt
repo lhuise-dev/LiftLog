@@ -5,9 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -24,54 +22,91 @@ import androidx.compose.ui.unit.dp
 import com.sixeven.liftlog.data.model.Sex
 import com.sixeven.liftlog.data.model.WeightUnit
 import com.sixeven.liftlog.domain.body.BodyInput
+import com.sixeven.liftlog.domain.body.BodyMetrics
+import com.sixeven.liftlog.domain.strength.KG_TO_LB
 
-/**
- * Height, weight, goal weight, birth year and sex, shared by onboarding and
- * Profile. Pass null for [weight] to hide the current-weight field.
- */
+/** Height and current weight, side by side: the two numbers BMI needs. */
 @Composable
-fun BodyFields(
+fun BodySizeFields(
     unit: WeightUnit,
     height: String,
     onHeight: (String) -> Unit,
+    weight: String,
+    onWeight: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        NumberField(
+            value = height,
+            onValue = onHeight,
+            label = "Height",
+            suffix = "cm",
+            helper = parse(height)?.takeIf { it in BodyInput.HEIGHT_RANGE_CM }?.let(BodyInput::feetAndInches),
+            modifier = Modifier.weight(1f)
+        )
+        NumberField(weight, onWeight, "Weight", unit.name.lowercase(), modifier = Modifier.weight(1f))
+    }
+}
+
+/**
+ * The weight the user is working toward, with what it means: how much to gain
+ * or lose, and the healthy range for their height when known.
+ */
+@Composable
+fun GoalWeightField(
+    unit: WeightUnit,
     goalWeight: String,
     onGoalWeight: (String) -> Unit,
-    birthYear: String,
-    onBirthYear: (String) -> Unit,
+    currentKg: Double?,
+    heightCm: Double?,
+    modifier: Modifier = Modifier
+) {
+    val goalKg = parse(goalWeight)?.let { if (unit == WeightUnit.LB) it / KG_TO_LB else it }
+    val change = if (goalKg != null && currentKg != null) goalKg - currentKg else null
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        NumberField(
+            value = goalWeight,
+            onValue = onGoalWeight,
+            label = "Goal weight",
+            suffix = unit.name.lowercase(),
+            helper = change?.let {
+                when {
+                    kotlin.math.abs(it) < 0.3 -> "Keep your current weight"
+                    it > 0 -> "${formatWeight(it, unit)} to gain"
+                    else -> "${formatWeight(-it, unit)} to lose"
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        )
+        heightCm?.let { cm ->
+            val range = BodyMetrics.healthyWeightRange(cm)
+            Text(
+                "Healthy range for your height: ${formatWeight(range.start, unit, 0)} – ${formatWeight(range.endInclusive, unit, 0)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+/** Age and sex. Only used to estimate daily calorie needs. */
+@Composable
+fun CalorieDetailsFields(
+    age: String,
+    onAge: (String) -> Unit,
     sex: Sex?,
     onSex: (Sex) -> Unit,
-    modifier: Modifier = Modifier,
-    weight: String? = null,
-    onWeight: (String) -> Unit = {}
+    modifier: Modifier = Modifier
 ) {
-    val unitLabel = unit.name.lowercase()
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            NumberField(
-                value = height,
-                onValue = onHeight,
-                label = "Height",
-                suffix = "cm",
-                helper = height.replace(',', '.').toDoubleOrNull()
-                    ?.takeIf { it in BodyInput.HEIGHT_RANGE_CM }
-                    ?.let(BodyInput::feetAndInches),
-                modifier = Modifier.weight(1f)
-            )
-            NumberField(
-                value = birthYear,
-                onValue = { onBirthYear(it.filter(Char::isDigit).take(4)) },
-                label = "Birth year",
-                decimal = false,
-                modifier = Modifier.weight(1f)
-            )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (weight != null) {
-                NumberField(weight, onWeight, "Current weight", unitLabel, modifier = Modifier.weight(1f))
-            }
-            NumberField(goalWeight, onGoalWeight, "Goal weight", unitLabel, modifier = Modifier.weight(1f))
-        }
-        Spacer(Modifier.height(2.dp))
+        NumberField(
+            value = age,
+            onValue = { onAge(it.filter(Char::isDigit).take(3)) },
+            label = "Age",
+            suffix = "years",
+            decimal = false,
+            modifier = Modifier.fillMaxWidth()
+        )
         Text("Sex", style = MaterialTheme.typography.titleSmall)
         Row(
             Modifier
@@ -96,13 +131,10 @@ fun BodyFields(
                 )
             }
         }
-        Text(
-            "Used only to estimate your calorie needs. Everything here stays on this phone.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
     }
 }
+
+private fun parse(text: String): Double? = text.replace(',', '.').toDoubleOrNull()
 
 @Composable
 private fun NumberField(

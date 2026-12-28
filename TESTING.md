@@ -39,12 +39,14 @@ Run the automated checks before manual testing:
 
 - Upgrade from the previous build: verify the profile, workouts and points
   are kept (database v5 → v6).
-- Onboarding step 6 "About you" is optional: Skip for now saves without body
-  data; filling it saves height, birth year, sex, goal weight and logs the
-  current weight as the first weigh-in.
-- Profile → Body: edit height (shows ft/in), birth year, goal weight and sex;
-  invalid values show an error instead of saving. Switching kg/lb converts
-  the goal weight being edited.
+- Onboarding step 6 "Your body" (height + weight side by side) and step 7
+  "Your goal weight" are each optional with Skip for now. Step 7 shows how
+  much to lose/gain and the healthy range for the height. The weight entered
+  becomes the first weigh-in. Age and sex are not asked in onboarding.
+- Profile sections, in order: Your goal → Goal weight → Your body (height +
+  weight; changing weight logs today's weigh-in) → Identity → Training →
+  Calorie estimates (age, sex). Invalid values show an error instead of
+  saving. Switching kg/lb converts the weights being edited.
 - Progress → Body: log a weight with and without waist; logging again the
   same day replaces that day's entry; delete a weigh-in.
 - BMI uses Asian adult ranges (healthy 18.5–22.9, overweight 23–27.4, obese

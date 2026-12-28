@@ -64,11 +64,12 @@ import com.sixeven.liftlog.ui.components.icon
 import com.sixeven.liftlog.domain.profile.NicknameValidator
 import com.sixeven.liftlog.ui.components.AvatarImage
 import com.sixeven.liftlog.ui.components.AvatarPicker
-import com.sixeven.liftlog.ui.components.BodyFields
+import com.sixeven.liftlog.ui.components.BodySizeFields
+import com.sixeven.liftlog.ui.components.GoalWeightField
 import com.sixeven.liftlog.ui.components.PrimaryButton
 import com.sixeven.liftlog.ui.theme.LiftColors
 
-private const val STEPS = 6
+private const val STEPS = 7
 
 @Composable
 fun OnboardingScreen(
@@ -94,6 +95,7 @@ fun OnboardingScreen(
                 nicknameError = null
                 step = 1
             }
+            5 -> if (viewModel.validateBodySize()) step = 6
             in 1 until STEPS - 1 -> step += 1
             else -> viewModel.saveProfile()
         }
@@ -261,25 +263,34 @@ fun OnboardingScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        else -> {
-                            StepHeading("Step 6 of $STEPS", "About you")
+                        5 -> {
+                            StepHeading("Step 6 of $STEPS", "Your body")
                             Text(
-                                "Optional. It powers your BMI, goal weight and food targets.",
+                                "Optional. Your height and weight give you a BMI and a starting point to track.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            BodyFields(
+                            BodySizeFields(
                                 unit = state.unit,
                                 height = state.height,
                                 onHeight = viewModel::updateHeight,
                                 weight = state.weight,
-                                onWeight = viewModel::updateWeight,
+                                onWeight = viewModel::updateWeight
+                            )
+                        }
+                        else -> {
+                            StepHeading("Step 7 of $STEPS", "Your goal weight")
+                            Text(
+                                "Optional. The weight you're working toward. Later it sets how much the food coach suggests you eat.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            GoalWeightField(
+                                unit = state.unit,
                                 goalWeight = state.goalWeight,
                                 onGoalWeight = viewModel::updateGoalWeight,
-                                birthYear = state.birthYear,
-                                onBirthYear = viewModel::updateBirthYear,
-                                sex = state.sex,
-                                onSex = viewModel::selectSex
+                                currentKg = viewModel.currentWeightKg(),
+                                heightCm = viewModel.heightCm()
                             )
                         }
                     }
@@ -294,9 +305,16 @@ fun OnboardingScreen(
                 icon = Icons.AutoMirrored.Filled.ArrowForward,
                 modifier = Modifier.fillMaxWidth()
             )
-            if (step == STEPS - 1) {
+            if (step >= STEPS - 2) {
                 TextButton(
-                    onClick = { viewModel.saveProfile(includeBody = false) },
+                    onClick = {
+                        if (step == STEPS - 2) {
+                            viewModel.skipBodySize()
+                            step = STEPS - 1
+                        } else {
+                            viewModel.skipGoalWeight()
+                        }
+                    },
                     enabled = !state.isSaving,
                     modifier = Modifier.align(Alignment.CenterHorizontally)
                 ) { Text("Skip for now") }

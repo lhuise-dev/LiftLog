@@ -37,7 +37,11 @@ data class ProfileUiState(
     val experience: ExperienceLevel? = null,
     val height: String = "",
     val goalWeight: String = "",
-    val birthYear: String = "",
+    val age: String = "",
+    /** Current weight; prefilled from the latest weigh-in. */
+    val weight: String = "",
+    val weightEdited: Boolean = false,
+    val latestWeightKg: Double? = null,
     val sex: Sex? = null,
     val rankProgress: RankProgress? = null,
     val isLoading: Boolean = true,
@@ -50,6 +54,7 @@ data class ProfileUiState(
 @HiltViewModel
 class ProfileViewModel @Inject constructor(
     private val repository: ProfileRepository,
+    private val bodyRepository: com.sixeven.liftlog.data.repository.BodyRepository,
     avatarRepository: AvatarRepository,
     private val progressRepository: ProgressRepository
 ) : ViewModel() {
@@ -71,13 +76,24 @@ class ProfileViewModel @Inject constructor(
                             experience = profile.experience,
                             height = BodyInput.heightText(profile.heightCm),
                             goalWeight = BodyInput.weightText(profile.goalWeightKg, profile.unit),
-                            birthYear = profile.birthYear?.toString().orEmpty(),
+                            age = BodyInput.ageText(profile.birthYear),
                             sex = profile.sex,
                             isLoading = false
                         )
                     }
                 } else {
                     _uiState.update { it.copy(isLoading = false) }
+                }
+            }
+        }
+        viewModelScope.launch {
+            bodyRepository.measurements.collect { entries ->
+                val latest = entries.lastOrNull()?.weightKg
+                _uiState.update {
+                    it.copy(
+                        latestWeightKg = latest,
+                        weight = if (it.weightEdited) it.weight else BodyInput.weightText(latest, it.unit)
+                    )
                 }
             }
         }
@@ -116,13 +132,18 @@ class ProfileViewModel @Inject constructor(
     /** Switching units converts the goal weight being edited so it keeps its meaning. */
     fun selectUnit(unit: WeightUnit) = _uiState.update { state ->
         if (state.unit == unit) return@update state
-        val goalKg = BodyInput.parse("", "", state.goalWeight, "", state.unit).goalWeightKg
-        state.copy(unit = unit, goalWeight = goalKg?.let { BodyInput.weightText(it, unit) } ?: state.goalWeight)
+        val parsed = BodyInput.parse("", state.weight, state.goalWeight, "", state.unit)
+        state.copy(
+            unit = unit,
+            goalWeight = parsed.goalWeightKg?.let { BodyInput.weightText(it, unit) } ?: state.goalWeight,
+            weight = parsed.weightKg?.let { BodyInput.weightText(it, unit) } ?: state.weight
+        )
     }
 
     fun updateHeight(value: String) = _uiState.update { it.copy(height = value, error = null, savedConfirmation = false) }
     fun updateGoalWeight(value: String) = _uiState.update { it.copy(goalWeight = value, error = null, savedConfirmation = false) }
-    fun updateBirthYear(value: String) = _uiState.update { it.copy(birthYear = value, error = null, savedConfirmation = false) }
+    fun updateWeight(value: String) = _uiState.update { it.copy(weight = value, weightEdited = true, error = null, savedConfirmation = false) }
+    fun updateAge(value: String) = _uiState.update { it.copy(age = value, error = null, savedConfirmation = false) }
     fun selectSex(sex: Sex) = _uiState.update { it.copy(sex = sex, savedConfirmation = false) }
 
     /** Picking a goal also moves the rest timer to that goal's typical rest; it stays editable. */
@@ -153,7 +174,7 @@ class ProfileViewModel @Inject constructor(
             _uiState.update { it.copy(error = "Nickname must be 2 to 20 characters.") }
             return
         }
-        val body = BodyInput.parse(current.height, "", current.goalWeight, current.birthYear, current.unit)
+        val body = BodyInput.parse(current.height, current.weight, current.goalWeight, current.age, current.unit)
         if (body.error != null) {
             _uiState.update { it.copy(error = body.error) }
             return
@@ -182,6 +203,12 @@ class ProfileViewModel @Inject constructor(
                     )
                 )
                 profileSaved = true
+                val newWeight = body.weightKg
+                val latest = current.latestWeightKg
+                if (newWeight != null && (latest == null || kotlin.math.abs(newWeight - latest) > 0.05)) {
+                    bodyRepository.logWeight(newWeight, null)
+                }
+                _uiState.update { it.copy(weightEdited = false) }
                 if (existing.weeklyGoal != current.weeklyGoal) {
                     progressRepository.recalculateAllPointsAndRecords()
                 }
