@@ -23,7 +23,8 @@
 - Points and current personal records are rebuilt from finished workout
   history in the same Room transaction after a finish, past-set edit, or
   deletion. The ledger sum remains the only source of truth for total points.
-- The UI uses a fixed dark "Gym Floor" palette (charcoal base, electric-lime
+- The UI originally used only a fixed dark "Gym Floor" palette (a light
+  version was added later; see Light mode below) (charcoal base, electric-lime
   primary, ember accent) instead of Material dynamic color. The supplied
   exercise illustrations are white silhouettes, so they need a dark surface
   to be legible, and a fixed brand palette keeps the app consistent across
@@ -59,8 +60,9 @@
   sets. Plans never drop below 3 sets so a single exercise done as suggested
   still meets the 3-working-set points rule. Points and ranks stay
   goal-neutral.
-- Gender is not collected: nothing in LiftLog's plans or scoring would differ
-  by sex, so it would be sensitive data with no effect.
+- Gender is not used for training: nothing in LiftLog's plans or scoring
+  differs by sex. (Later, an optional sex field was added only for calorie
+  estimates; see Body tracking below.)
 - Goal and experience are nullable profile columns (Room v5, migration 4→5)
   so profiles created earlier are prompted to choose instead of being given a
   silent default. Choosing a goal sets the default rest timer, which the user
